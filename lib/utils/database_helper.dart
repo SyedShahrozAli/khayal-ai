@@ -48,6 +48,7 @@ class DatabaseHelper {
       await db.execute(CommunityPostTable.createTableQuery);
       await db.execute(CommunityCommentTable.createTableQuery);
       await db.execute(JournalTable.createTableQuery);
+      await db.execute(DailyUserStatusTable.createTableQuery);
     } catch (_) {}
   }
 

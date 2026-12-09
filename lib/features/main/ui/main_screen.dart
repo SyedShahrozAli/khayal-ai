@@ -6,6 +6,7 @@ import 'package:hugeicons/hugeicons.dart';
 import '../../../extensions/build_context_extension.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
+import '../../chat/ui/chat_screen.dart';
 import '../../community/ui/community_screen.dart';
 import '../../journal/ui/journal_screen.dart';
 import '../../profile/ui/profile_screen.dart';
@@ -31,7 +32,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
       },
     ),
     const JournalScreen(),
-    const Scaffold(body: Center(child: Text('Chat'))),
+    const ChatScreen(),
     const WellnessLibraryScreen(),
     const ProgressScreen(),
     const CommunityScreen(),
@@ -40,28 +41,31 @@ class _MainScreenState extends ConsumerState<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+
     return Scaffold(
       body: Stack(
         children: [
           IndexedStack(index: _currentTabIndex, children: _screens),
-          Positioned(
-            left: 1,
-            right: 1,
-            bottom: MediaQuery.paddingOf(context).bottom,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                color: context.secondaryWidgetColor,
-                borderRadius: const BorderRadius.all(Radius.circular(15)),
-              ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: MainTab.values.map(_buildNavItem).toList(),
+          if (!keyboardOpen)
+            Positioned(
+              left: 1,
+              right: 1,
+              bottom: MediaQuery.paddingOf(context).bottom,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: context.secondaryWidgetColor,
+                  borderRadius: const BorderRadius.all(Radius.circular(15)),
+                ),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: MainTab.values.map(_buildNavItem).toList(),
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

@@ -84,6 +84,41 @@ class ActivityRepository {
     } catch (_) {}
   }
 
+  Future<List<ExerciseSession>> getTodayExerciseSessions([DateTime? date]) async {
+    try {
+      final target = date ?? DateTime.now();
+      final start = DateTime(target.year, target.month, target.day).millisecondsSinceEpoch;
+      final end = DateTime(target.year, target.month, target.day, 23, 59, 59, 999).millisecondsSinceEpoch;
+
+      final db = await _db;
+      final rows = await db.query(
+        ExerciseSessionTable.tableName,
+        where:
+            '${ExerciseSessionTable.columnTimestamp} >= ? AND ${ExerciseSessionTable.columnTimestamp} <= ? AND ${ExerciseSessionTable.columnCompleted} = 1',
+        whereArgs: [start, end],
+        orderBy: '${ExerciseSessionTable.columnTimestamp} DESC',
+      );
+      return rows
+          .map(
+            (row) => ExerciseSession(
+              id: row[ExerciseSessionTable.columnId] as String,
+              type: row[ExerciseSessionTable.columnType] as String,
+              title: row[ExerciseSessionTable.columnTitle] as String,
+              durationSeconds:
+                  row[ExerciseSessionTable.columnDurationSeconds] as int,
+              completed:
+                  (row[ExerciseSessionTable.columnCompleted] as int) == 1,
+              timestamp: DateTime.fromMillisecondsSinceEpoch(
+                row[ExerciseSessionTable.columnTimestamp] as int,
+              ),
+            ),
+          )
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<List<ExerciseSession>> getExerciseSessions({int limit = 50}) async {
     try {
       final db = await _db;

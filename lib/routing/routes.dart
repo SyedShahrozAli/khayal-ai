@@ -20,4 +20,5 @@ class Routes {
   static const wellnessSession = '/wellness/session';
   static const wellnessGame = '/wellness/game';
   static const progress = '/progress';
+  static const chat = '/chat';
 }

@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../model/journal_entry.dart';
 import '../../model/journal_state.dart';
 import '../../repository/journal_repository.dart';
+import '../../../status/ui/view_model/daily_user_status_view_model.dart';
 
 part 'journal_view_model.g.dart';
 
@@ -76,6 +77,7 @@ class JournalViewModel extends _$JournalViewModel {
         entries: [entry, ...state.entries],
         pendingDraftsCount: pendingCount,
       );
+      ref.read(dailyUserStatusViewModelProvider.notifier).refreshStatus();
       return entry;
     } catch (e) {
       state = state.copyWith(isSaving: false);

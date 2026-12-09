@@ -34,11 +34,10 @@ class _JournalWriteScreenState extends ConsumerState<JournalWriteScreen>
   late final TextEditingController _contentCtrl;
   late final TextEditingController _tagsCtrl;
 
-  // Language & Directionality (FE-1, LOC-1, LOC-2, USE-1)
-  late String _selectedLanguage; // 'en', 'ur', 'romanized_ur'
-  late String _entryType; // 'text', 'voice'
+  // Automatic script detection for typography and directionality
+  bool _isUrdu = false;
 
-  // Voice journaling (FE-2, PER-2)
+  // Voice journaling (dictation)
   final stt.SpeechToText _speech = stt.SpeechToText();
   bool _speechInitialized = false;
   bool _isListening = false;
@@ -62,11 +61,12 @@ class _JournalWriteScreenState extends ConsumerState<JournalWriteScreen>
     _titleCtrl = TextEditingController(text: e?.title ?? '');
     _contentCtrl = TextEditingController(text: e?.contentText ?? '');
     _tagsCtrl = TextEditingController(text: e?.tags.join(', ') ?? '');
-    _selectedLanguage = e?.language ?? 'en';
-    _entryType = e?.entryType ?? (widget.startWithVoice ? 'voice' : 'text');
+
+    // Auto-detect Urdu script from content or title
+    _isUrdu = _detectUrduScript('${_titleCtrl.text} ${_contentCtrl.text}');
 
     _contentCtrl.addListener(_onContentChanged);
-    _titleCtrl.addListener(_markChanged);
+    _titleCtrl.addListener(_onTitleChanged);
     _tagsCtrl.addListener(_markChanged);
 
     // Initial crisis check
@@ -81,6 +81,31 @@ class _JournalWriteScreenState extends ConsumerState<JournalWriteScreen>
     );
 
     _initSpeech();
+  }
+
+  bool _detectUrduScript(String text) {
+    return RegExp(r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]').hasMatch(text);
+  }
+
+  void _onTitleChanged() {
+    _markChanged();
+    _checkUrduScript();
+  }
+
+  void _onContentChanged() {
+    _markChanged();
+    _checkUrduScript();
+    final hasRisk = CrisisScanner.hasCrisisIntent(_contentCtrl.text);
+    if (hasRisk != _hasCrisisRisk) {
+      setState(() => _hasCrisisRisk = hasRisk);
+    }
+  }
+
+  void _checkUrduScript() {
+    final hasUrdu = _detectUrduScript('${_titleCtrl.text} ${_contentCtrl.text}');
+    if (hasUrdu != _isUrdu) {
+      setState(() => _isUrdu = hasUrdu);
+    }
   }
 
   Future<void> _initSpeech() async {
@@ -118,14 +143,6 @@ class _JournalWriteScreenState extends ConsumerState<JournalWriteScreen>
     }
   }
 
-  void _onContentChanged() {
-    _markChanged();
-    final hasRisk = CrisisScanner.hasCrisisIntent(_contentCtrl.text);
-    if (hasRisk != _hasCrisisRisk) {
-      setState(() => _hasCrisisRisk = hasRisk);
-    }
-  }
-
   void _markChanged() {
     if (!_hasUnsavedChanges) {
       setState(() => _hasUnsavedChanges = true);
@@ -139,7 +156,7 @@ class _JournalWriteScreenState extends ConsumerState<JournalWriteScreen>
     }
     _pulseController.dispose();
     _contentCtrl.removeListener(_onContentChanged);
-    _titleCtrl.removeListener(_markChanged);
+    _titleCtrl.removeListener(_onTitleChanged);
     _tagsCtrl.removeListener(_markChanged);
     _titleCtrl.dispose();
     _contentCtrl.dispose();
@@ -159,7 +176,6 @@ class _JournalWriteScreenState extends ConsumerState<JournalWriteScreen>
     return tags;
   }
 
-  bool get _isUrdu => _selectedLanguage == 'ur';
   TextDirection get _textDirection =>
       _isUrdu ? TextDirection.rtl : TextDirection.ltr;
 
@@ -228,7 +244,6 @@ class _JournalWriteScreenState extends ConsumerState<JournalWriteScreen>
 
   Future<void> _startListening() async {
     _preSpeechContent = _contentCtrl.text.trim();
-    _entryType = 'voice';
 
     final locale = _isUrdu ? 'ur_PK' : 'en_US';
     setState(() {
@@ -327,22 +342,23 @@ class _JournalWriteScreenState extends ConsumerState<JournalWriteScreen>
           ? null
           : _titleCtrl.text.trim();
       final vm = ref.read(journalViewModelProvider.notifier);
+      final detectedLang = _isUrdu ? 'ur' : 'en';
 
       if (widget.existing != null) {
         await vm.updateEntry(
           id: widget.existing!.id,
           title: title,
           contentText: content,
-          language: _selectedLanguage,
-          entryType: _entryType,
+          language: detectedLang,
+          entryType: 'journal',
           tags: _parsedTags,
         );
       } else {
         await vm.createEntry(
           title: title,
           contentText: content,
-          entryType: _entryType,
-          language: _selectedLanguage,
+          entryType: 'journal',
+          language: detectedLang,
           tags: _parsedTags,
           isDraft: asDraft,
         );
@@ -624,28 +640,7 @@ class _JournalWriteScreenState extends ConsumerState<JournalWriteScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // ── 1. Language Toggle Strip ──────────────────────────
-                      Row(
-                        children: [
-                          Text(
-                            _isUrdu ? 'زبان:' : 'Language:',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: context.secondaryTextColor,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          _buildLanguageChip('English', 'en'),
-                          const SizedBox(width: 6),
-                          _buildLanguageChip('اردو', 'ur'),
-                          const SizedBox(width: 6),
-                          _buildLanguageChip('Roman Urdu', 'romanized_ur'),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-
-                      // ── 2. Guided Prompts Carousel ────────────────────────
+                      // ── 1. Guided Prompts Carousel ────────────────────────
                       _buildPromptsSection(),
                       const SizedBox(height: 16),
 
@@ -855,10 +850,8 @@ class _JournalWriteScreenState extends ConsumerState<JournalWriteScreen>
                           _isListening
                               ? (_isUrdu
                                     ? 'آواز ریکارڈ ہو رہی ہے...'
-                                    : 'Recording voice...')
-                              : (_entryType == 'voice'
-                                    ? 'Voice Reflection'
-                                    : 'Text Reflection'),
+                                    : 'Listening to your voice...')
+                              : 'Daily Reflection',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
@@ -868,9 +861,11 @@ class _JournalWriteScreenState extends ConsumerState<JournalWriteScreen>
                           ),
                         ),
                         Text(
-                          _isUrdu
-                              ? 'بولنے کے لیے مائیک دبائیں'
-                              : 'Tap mic to speak (EN / UR)',
+                          _isListening
+                              ? 'Tap mic or Done when finished'
+                              : (_isUrdu
+                                    ? 'بولنے کے لیے مائیک دبائیں'
+                                    : 'Tap mic to dictate thoughts'),
                           style: TextStyle(
                             fontSize: 11,
                             color: context.secondaryTextColor,
@@ -906,41 +901,6 @@ class _JournalWriteScreenState extends ConsumerState<JournalWriteScreen>
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLanguageChip(String label, String code) {
-    final isSelected = _selectedLanguage == code;
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        setState(() {
-          _selectedLanguage = code;
-          _markChanged();
-        });
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? const Color(0xFFF7A81B)
-              : (context.isDarkMode
-                    ? context.secondaryWidgetColor
-                    : const Color(0xFFEDE6DA)),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-            color: isSelected
-                ? const Color(0xFF221400)
-                : context.secondaryTextColor,
           ),
         ),
       ),

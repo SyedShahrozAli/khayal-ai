@@ -9,6 +9,7 @@ import '../../../../theme/app_theme.dart';
 import '../../../activity/repository/activity_repository.dart';
 import '../../../common/ui/widgets/scenic_sun_illustration.dart';
 import '../../../main/ui/view_model/home_view_model.dart';
+import '../../../status/ui/view_model/daily_user_status_view_model.dart';
 
 class BubblePopGame extends ConsumerStatefulWidget {
   const BubblePopGame({super.key});
@@ -308,6 +309,7 @@ class _BubblePopGameState extends ConsumerState<BubblePopGame>
           completed: _elapsed >= (_sessionSeconds * 0.6),
         );
     await ref.read(homeViewModelProvider.notifier).refreshStreak();
+    ref.read(dailyUserStatusViewModelProvider.notifier).refreshStatus();
   }
 
   @override

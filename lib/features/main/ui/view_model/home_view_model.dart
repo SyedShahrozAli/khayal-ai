@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../constants/constants.dart';
 import '../../../activity/repository/activity_repository.dart';
 import '../../../profile/ui/view_model/profile_view_model.dart';
+import '../../../status/ui/view_model/daily_user_status_view_model.dart';
 import 'home_state.dart';
 
 part 'home_view_model.g.dart';
@@ -72,6 +73,7 @@ class HomeViewModel extends _$HomeViewModel {
         .read(activityRepositoryProvider)
         .upsertMood(moodIndex: index, label: _moodLabels[index]);
     await refreshStreak();
+    ref.read(dailyUserStatusViewModelProvider.notifier).refreshStatus();
     final updated = state.value ?? current ?? const HomeState();
     state = AsyncData(
       updated.copyWith(selectedMoodIndex: index, moodLocked: true),

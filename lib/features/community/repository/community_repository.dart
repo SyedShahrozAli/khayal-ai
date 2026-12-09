@@ -102,8 +102,14 @@ class CommunityRepository {
   CollectionReference<Map<String, dynamic>> get _posts =>
       firestore.collection('communityPosts');
 
-  User _requireUser() {
-    final user = auth.currentUser;
+  Future<User> _requireUser() async {
+    var user = auth.currentUser;
+    if (user == null) {
+      try {
+        final cred = await auth.signInAnonymously();
+        user = cred.user;
+      } catch (_) {}
+    }
     if (user == null) throw StateError('Sign in to join the community.');
     return user;
   }
@@ -114,10 +120,19 @@ class CommunityRepository {
         .limit(50)
         .get();
 
+    final currentUid = auth.currentUser?.uid;
+
     return snapshot.docs
         .map(CommunityPost.fromDocument)
         .where((post) => post.status != 'rejected')
         .where((post) {
+          // Public posts are visible to all users.
+          // Private posts are only visible to their author.
+          if (!post.isPublic &&
+              post.authorId.isNotEmpty &&
+              post.authorId != currentUid) {
+            return false;
+          }
           if (category == null || category == 'All') return true;
           return post.category == category;
         })
@@ -127,8 +142,9 @@ class CommunityRepository {
   Future<CommunityPost> createPost({
     required String body,
     required String category,
+    String postType = 'public',
   }) async {
-    _requireUser();
+    final user = await _requireUser();
     final trimmedBody = body.trim();
     if (trimmedBody.isEmpty || trimmedBody.length > 2000) {
       throw ArgumentError('Post must contain between 1 and 2000 characters.');
@@ -139,16 +155,19 @@ class CommunityRepository {
 
     final docRef = _posts.doc();
     final now = Timestamp.now();
+    final isPublic = postType != 'private';
 
     await docRef.set({
       'body': trimmedBody,
       'category': category,
-      'authorId': auth.currentUser!.uid,
+      'authorId': user.uid,
       'anonymousName': 'Anonymous',
       'createdAt': now,
       'likedBy': <String>[],
       'commentCount': 0,
       'status': 'approved',
+      'postType': postType,
+      'isPublic': isPublic,
     });
 
     return CommunityPost(
@@ -160,11 +179,26 @@ class CommunityRepository {
       likedBy: const [],
       commentCount: 0,
       status: 'approved',
+      authorId: user.uid,
+      postType: postType,
     );
   }
 
+  Future<void> updatePostType({
+    required String postId,
+    required String postType,
+  }) async {
+    await _requireUser();
+    final isPublic = postType != 'private';
+    await _posts.doc(postId).update({
+      'postType': postType,
+      'isPublic': isPublic,
+      'updatedAt': Timestamp.now(),
+    });
+  }
+
   Future<void> toggleLike(CommunityPost post) async {
-    _requireUser();
+    final user = await _requireUser();
     final reference = _posts.doc(post.id);
     await firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(reference);
@@ -173,7 +207,7 @@ class CommunityRepository {
           (snapshot.data()?['likedBy'] as List<dynamic>? ?? const [])
               .whereType<String>()
               .toSet();
-      final uid = auth.currentUser!.uid;
+      final uid = user.uid;
       if (likedBy.contains(uid)) {
         likedBy.remove(uid);
       } else {
@@ -187,12 +221,12 @@ class CommunityRepository {
     required String postId,
     required String reason,
   }) async {
-    _requireUser();
+    final user = await _requireUser();
     await firestore.collection('communityReports').add({
       'targetType': 'post',
       'targetId': postId,
       'postId': postId,
-      'reporterId': auth.currentUser!.uid,
+      'reporterId': user.uid,
       'reason': reason.trim(),
       'status': 'pending',
       'createdAt': FieldValue.serverTimestamp(),
@@ -203,12 +237,12 @@ class CommunityRepository {
     required String commentId,
     required String reason,
   }) async {
-    _requireUser();
+    final user = await _requireUser();
     await firestore.collection('communityReports').add({
       'targetType': 'comment',
       'targetId': commentId,
       'commentId': commentId,
-      'reporterId': auth.currentUser!.uid,
+      'reporterId': user.uid,
       'reason': reason.trim(),
       'status': 'pending',
       'createdAt': FieldValue.serverTimestamp(),
@@ -229,7 +263,7 @@ class CommunityRepository {
     required String postId,
     required String body,
   }) async {
-    _requireUser();
+    final user = await _requireUser();
     final trimmedBody = body.trim();
     if (trimmedBody.isEmpty || trimmedBody.length > 1000) {
       throw ArgumentError(

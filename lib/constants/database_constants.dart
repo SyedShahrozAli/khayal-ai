@@ -157,3 +157,43 @@ class JournalTable {
     )
   ''';
 }
+
+class DailyUserStatusTable {
+  DailyUserStatusTable._();
+
+  static const String tableName = 'daily_user_status';
+
+  static const String columnDate = 'date';
+  static const String columnUserId = 'user_id';
+  static const String columnCheckInMoodIndex = 'check_in_mood_index';
+  static const String columnCheckInMoodLabel = 'check_in_mood_label';
+  static const String columnJournalCount = 'journal_count';
+  static const String columnJournalSnippets = 'journal_snippets';
+  static const String columnActivitiesCount = 'activities_count';
+  static const String columnActivitiesList = 'activities_list';
+  static const String columnSeverityLabel = 'severity_label';
+  static const String columnSeverityScore = 'severity_score';
+  static const String columnAiInsight = 'ai_insight';
+  static const String columnUpdatedAt = 'updated_at';
+  static const String columnIsAnalyzed = 'is_analyzed';
+  static const String columnIsSynced = 'is_synced';
+
+  static const String createTableQuery = '''
+    CREATE TABLE IF NOT EXISTS $tableName (
+      $columnDate TEXT PRIMARY KEY,
+      $columnUserId TEXT NOT NULL,
+      $columnCheckInMoodIndex INTEGER,
+      $columnCheckInMoodLabel TEXT,
+      $columnJournalCount INTEGER NOT NULL DEFAULT 0,
+      $columnJournalSnippets TEXT,
+      $columnActivitiesCount INTEGER NOT NULL DEFAULT 0,
+      $columnActivitiesList TEXT,
+      $columnSeverityLabel TEXT,
+      $columnSeverityScore REAL,
+      $columnAiInsight TEXT,
+      $columnUpdatedAt INTEGER NOT NULL,
+      $columnIsAnalyzed INTEGER NOT NULL DEFAULT 0,
+      $columnIsSynced INTEGER NOT NULL DEFAULT 0
+    )
+  ''';
+}

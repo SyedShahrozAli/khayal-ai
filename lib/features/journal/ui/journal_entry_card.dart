@@ -24,7 +24,10 @@ class JournalEntryCard extends StatelessWidget {
     this.onTap,
   });
 
-  bool get _isUrdu => entry.language == 'ur';
+  bool get _isUrdu {
+    final text = '${entry.title ?? ''} ${entry.content}';
+    return RegExp(r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]').hasMatch(text);
+  }
 
   static const _palette = [
     _CardStyle(
@@ -70,7 +73,6 @@ class JournalEntryCard extends StatelessWidget {
     final dateStr = DateFormat(
       'EEE, MMM d · h:mm a',
     ).format(entry.createdAt.toLocal());
-    final isVoice = entry.entryType == 'voice';
 
     return InkWell(
       onTap: onTap ?? onEdit,
@@ -92,77 +94,29 @@ class JournalEntryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Top Row: Badges + Date + Menu Actions
+            // Top Row: Date & Time + Offline Draft Badge + Menu Actions
             Row(
               children: [
-                // Entry Type Badge (FE-1 / FE-2)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      HugeIcon(
-                        icon: isVoice
-                            ? HugeIcons.strokeRoundedMic02
-                            : HugeIcons.strokeRoundedEdit02,
-                        size: 13,
-                        color: style.tagTextColor,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        isVoice ? 'Voice' : 'Text',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: style.tagTextColor,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
+                Icon(
+                  Icons.calendar_today_rounded,
+                  size: 12,
+                  color: style.subtitleColor.withValues(alpha: 0.9),
                 ),
                 const SizedBox(width: 6),
-
-                // Language Badge
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    entry.language.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: style.tagTextColor,
-                    ),
+                Text(
+                  dateStr,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: style.subtitleColor,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(width: 6),
-
-                // Offline Draft Badge (FE-5, REL-1)
                 if (entry.isDraft) ...[
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
-                      vertical: 4,
+                      vertical: 3,
                     ),
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -173,7 +127,7 @@ class JournalEntryCard extends StatelessWidget {
                       children: [
                         const Icon(
                           Icons.cloud_off_rounded,
-                          size: 12,
+                          size: 11,
                           color: Color(0xFFF7A81B),
                         ),
                         const SizedBox(width: 4),
@@ -189,7 +143,6 @@ class JournalEntryCard extends StatelessWidget {
                     ),
                   ),
                 ],
-
                 const Spacer(),
 
                 // More Menu Button (Edit / Delete)
@@ -253,27 +206,6 @@ class JournalEntryCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-
-            // Date Row
-            Row(
-              children: [
-                Icon(
-                  Icons.calendar_today_rounded,
-                  size: 11,
-                  color: style.subtitleColor.withValues(alpha: 0.8),
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  dateStr,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: style.subtitleColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
 
             // Title (FE-1, LOC-1, LOC-2)
             if (entry.title != null && entry.title!.isNotEmpty) ...[

@@ -65,16 +65,10 @@ class _JournalScreenState extends ConsumerState<JournalScreen>
     }
   }
 
-  void _openWriteScreen({
-    bool startWithVoice = false,
-    JournalEntry? existing,
-  }) async {
+  void _openWriteScreen({JournalEntry? existing}) async {
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => JournalWriteScreen(
-          existing: existing,
-          startWithVoice: startWithVoice,
-        ),
+        builder: (_) => JournalWriteScreen(existing: existing),
       ),
     );
     if (result == true) {
@@ -83,91 +77,6 @@ class _JournalScreenState extends ConsumerState<JournalScreen>
         _fabAnimationController.forward();
       }
     }
-  }
-
-  void _showCreateOptionsBottomSheet() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: context.dividerColor,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text('Create Reflection', style: AppTheme.title18),
-              const SizedBox(height: 16),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF7A81B).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const HugeIcon(
-                    icon: HugeIcons.strokeRoundedEdit02,
-                    color: Color(0xFFC47B00),
-                    size: 22,
-                  ),
-                ),
-                title: Text('Text Journal', style: AppTheme.label14),
-                subtitle: const Text(
-                  'Write thoughts in Urdu or English',
-                  style: TextStyle(fontSize: 12),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _openWriteScreen(startWithVoice: false);
-                },
-              ),
-              const SizedBox(height: 8),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDE6B48).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const HugeIcon(
-                    icon: HugeIcons.strokeRoundedMic02,
-                    color: Color(0xFFDE6B48),
-                    size: 22,
-                  ),
-                ),
-                title: Text('Voice Journal (STT)', style: AppTheme.label14),
-                subtitle: const Text(
-                  'Record spoken Urdu or English thoughts',
-                  style: TextStyle(fontSize: 12),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _openWriteScreen(startWithVoice: true);
-                },
-              ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   @override
@@ -226,7 +135,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen>
                       ),
                     ),
                     Text(
-                      '${journal.entries.length} reflections • Urdu & English',
+                      '${journal.entries.length} reflections',
                       style: TextStyle(
                         fontSize: 11,
                         color: context.secondaryTextColor,
@@ -433,27 +342,15 @@ class _JournalScreenState extends ConsumerState<JournalScreen>
                     ),
                     const SizedBox(height: 12),
 
-                    // Filter Chips (All, Text, Voice, Drafts)
+                    // Filter Chips (All, Drafts)
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       physics: const BouncingScrollPhysics(),
                       child: Row(
                         children: [
                           _buildFilterChip(
-                            'All',
+                            'All Reflections',
                             'all',
-                            journal.selectedFilter,
-                          ),
-                          const SizedBox(width: 8),
-                          _buildFilterChip(
-                            'Text Only',
-                            'text',
-                            journal.selectedFilter,
-                          ),
-                          const SizedBox(width: 8),
-                          _buildFilterChip(
-                            'Voice Only',
-                            'voice',
                             journal.selectedFilter,
                           ),
                           const SizedBox(width: 8),
@@ -588,7 +485,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen>
                         ),
                         const SizedBox(height: 24),
                         ElevatedButton.icon(
-                          onPressed: _showCreateOptionsBottomSheet,
+                          onPressed: () => _openWriteScreen(),
                           icon: const Icon(Icons.add_rounded, size: 20),
                           label: const Text('Start Daily Reflection'),
                           style: ElevatedButton.styleFrom(
@@ -658,14 +555,14 @@ class _JournalScreenState extends ConsumerState<JournalScreen>
         ),
       ),
 
-      // ── Floating Action Button (Center bottom) ─────────────────────────────
+      // ── Floating Action Button (Lifted above navigation bar) ───────────────
       floatingActionButton: hasEntries
           ? Padding(
-              padding: const EdgeInsets.only(bottom: 16.0),
+              padding: const EdgeInsets.only(bottom: 86.0),
               child: ScaleTransition(
                 scale: _fabAnimation,
                 child: FloatingActionButton.extended(
-                  onPressed: _showCreateOptionsBottomSheet,
+                  onPressed: () => _openWriteScreen(),
                   backgroundColor: const Color(0xFFF7A81B),
                   foregroundColor: const Color(0xFF221400),
                   elevation: 4,

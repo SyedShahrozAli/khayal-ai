@@ -1,48 +1,40 @@
-import 'dart:io' show Platform;
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../model/journal_entry.dart';
 import 'journal_local_dao.dart';
 
-part 'journal_repository.g.dart';
-
-final _kBaseUrl = Platform.isAndroid
-    ? 'http://192.168.110.232:8000'
-    : 'http://localhost:8000';
-
-@riverpod
-JournalRepository journalRepository(Ref ref) => JournalRepository();
+final journalRepositoryProvider = Provider<JournalRepository>((ref) {
+  return JournalRepository();
+});
 
 class JournalRepository {
   final JournalLocalDao _localDao = JournalLocalDao();
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
   final Uuid _uuid = const Uuid();
 
-  final Dio _dio = Dio(
-    BaseOptions(
-      baseUrl: _kBaseUrl,
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 15),
-      sendTimeout: const Duration(seconds: 15),
-      headers: {'Content-Type': 'application/json'},
-    ),
-  );
-
-  String? get _currentUserId => FirebaseAuth.instance.currentUser?.uid;
-
-  Future<Options?> _authOptions() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return null;
-
-    try {
-      final token = await user.getIdToken().timeout(const Duration(seconds: 8));
-      return Options(headers: {'Authorization': 'Bearer $token'});
-    } catch (_) {
-      return null;
+  Future<String> _ensureUserId() async {
+    if (_auth.currentUser != null) {
+      return _auth.currentUser!.uid;
     }
+    try {
+      final userCred = await _auth.signInAnonymously();
+      return userCred.user?.uid ?? 'guest_user';
+    } catch (e) {
+      debugPrint('[JournalRepository] Firebase sign-in check: $e');
+      return 'guest_user';
+    }
+  }
+
+  String get _currentUserId => _auth.currentUser?.uid ?? 'guest_user';
+
+  CollectionReference<Map<String, dynamic>> _userJournalsRef(String uid) {
+    return _firestore.collection('users').doc(uid).collection('journals');
   }
 
   Future<bool> _isOnline() async {
@@ -55,75 +47,97 @@ class JournalRepository {
     }
   }
 
-  /// Fetches entries from remote backend and caches locally.
-  /// If offline or server error, serves gracefully from local SQLite (REL-1).
+  JournalEntry _fromFirestore(Map<String, dynamic> data, String id) {
+    final map = Map<String, dynamic>.from(data);
+    map['id'] = id;
+
+    if (map['created_at'] is Timestamp) {
+      map['created_at'] =
+          (map['created_at'] as Timestamp).toDate().toIso8601String();
+    }
+    if (map['updated_at'] is Timestamp) {
+      map['updated_at'] =
+          (map['updated_at'] as Timestamp).toDate().toIso8601String();
+    }
+    if (map['synced_at'] is Timestamp) {
+      map['synced_at'] =
+          (map['synced_at'] as Timestamp).toDate().toIso8601String();
+    }
+
+    // Default entry type and language
+    map['entry_type'] ??= 'journal';
+    map['language'] ??= 'en';
+    map['tags'] ??= [];
+    map['detected_keywords'] ??= [];
+
+    return JournalEntry.fromJson(map);
+  }
+
+  Map<String, dynamic> _toFirestore(JournalEntry entry) {
+    final map = entry.toJson();
+    map['created_at'] = Timestamp.fromDate(entry.createdAt);
+    map['updated_at'] = Timestamp.fromDate(entry.updatedAt);
+    if (entry.syncedAt != null) {
+      map['synced_at'] = Timestamp.fromDate(entry.syncedAt!);
+    }
+    return map;
+  }
+
+  /// Fetches entries from Firebase Firestore and caches in SQLite.
+  /// If offline or on failure, falls back to local SQLite.
   Future<List<JournalEntry>> fetchEntries({
     int page = 1,
     String? entryType,
     String? language,
   }) async {
-    final uid = _currentUserId ?? 'anonymous';
+    final uid = await _ensureUserId();
 
-    // First attempt remote fetch if online
     if (await _isOnline()) {
       try {
-        final opts = await _authOptions();
-        if (opts != null) {
-          final query = <String, dynamic>{'page': page, 'page_size': 20};
-          if (entryType != null) query['entry_type'] = entryType;
-          if (language != null) query['language'] = language;
+        debugPrint('[JournalRepository] Fetching journals from Firebase for user $uid');
+        final snapshot = await _userJournalsRef(uid)
+            .where('is_deleted', isEqualTo: false)
+            .orderBy('created_at', descending: true)
+            .get();
 
-          final response = await _dio.get(
-            '/journal/entries',
-            queryParameters: query,
-            options: opts,
-          );
-          final List data = response.data as List;
-          final remoteEntries = data
-              .map((e) => JournalEntry.fromJson(e as Map<String, dynamic>))
-              .toList();
+        final remoteEntries = snapshot.docs
+            .map((doc) => _fromFirestore(doc.data(), doc.id))
+            .toList();
 
-          // Cache remote entries in SQLite
-          for (final entry in remoteEntries) {
-            await _localDao.insertOrUpdate(entry);
-          }
-          return remoteEntries;
+        // Cache into local SQLite
+        for (final entry in remoteEntries) {
+          await _localDao.insertOrUpdate(entry);
         }
-      } catch (_) {
-        // Fall back to local SQLite on network failure
+
+        debugPrint('[JournalRepository] Successfully fetched ${remoteEntries.length} entries from Firebase');
+        return remoteEntries;
+      } catch (e) {
+        debugPrint('[JournalRepository] Firebase fetch error (falling back to SQLite): $e');
       }
     }
 
-    // Serve from local database
+    // Fall back to local SQLite
     final localEntries = await _localDao.getAll(uid);
-    if (entryType != null || language != null) {
-      return localEntries.where((e) {
-        if (entryType != null && e.entryType != entryType) return false;
-        if (language != null && e.language != language) return false;
-        return true;
-      }).toList();
-    }
-    return localEntries;
+    return localEntries.where((e) => !e.isDeleted).toList();
   }
 
-  /// Creates a new journal entry.
-  /// Saves locally immediately and attempts remote sync.
+  /// Creates a new journal entry saved to SQLite and Firebase Firestore.
   Future<JournalEntry> createEntry({
     String? title,
     required String contentText,
-    String entryType = 'text',
+    String entryType = 'journal',
     String language = 'en',
     List<String> tags = const [],
     bool isDraft = false,
   }) async {
-    final uid = _currentUserId ?? 'guest_${_uuid.v4().substring(0, 8)}';
+    final uid = await _ensureUserId();
     final now = DateTime.now();
     final localId = _uuid.v4();
 
     JournalEntry entry = JournalEntry(
       id: localId,
       userId: uid,
-      entryType: entryType,
+      entryType: 'journal', // Unified journal entry type
       contentText: contentText,
       title: title,
       language: language,
@@ -135,34 +149,21 @@ class JournalRepository {
       syncedAt: null,
     );
 
-    // Save locally first to ensure REL-1 (zero data loss)
+    // 1. Save locally in SQLite first
     await _localDao.insertOrUpdate(entry);
 
-    // If online and not explicitly draft, attempt remote persist
+    // 2. Save directly to Firebase Firestore
     if (!isDraft && await _isOnline()) {
       try {
-        final opts = await _authOptions();
-        if (opts != null) {
-          final response = await _dio.post(
-            '/journal/entries',
-            data: {
-              'title': title,
-              'content_text': contentText,
-              'entry_type': entryType,
-              'language': language,
-              'tags': tags,
-              'is_draft': false,
-            },
-            options: opts,
-          );
-          final remoteEntry = JournalEntry.fromJson(
-            response.data as Map<String, dynamic>,
-          );
-          await _localDao.insertOrUpdate(remoteEntry);
-          return remoteEntry;
-        }
-      } catch (_) {
-        // Mark as unsynced local draft on network failure
+        debugPrint('[JournalRepository] Saving entry ${entry.id} to Firebase Firestore');
+        await _userJournalsRef(uid).doc(entry.id).set(_toFirestore(entry));
+
+        entry = entry.copyWith(syncedAt: DateTime.now());
+        await _localDao.insertOrUpdate(entry);
+        debugPrint('[JournalRepository] Successfully saved entry to Firebase');
+      } catch (e) {
+        debugPrint('[JournalRepository] Firebase save error: $e');
+        // Marked as unsynced local draft on failure
         entry = entry.copyWith(isDraft: true);
         await _localDao.insertOrUpdate(entry);
       }
@@ -171,7 +172,7 @@ class JournalRepository {
     return entry;
   }
 
-  /// Updates an existing journal entry (FE-4).
+  /// Updates an existing journal entry in SQLite and Firebase.
   Future<JournalEntry> updateEntry({
     required String id,
     String? title,
@@ -180,7 +181,7 @@ class JournalRepository {
     String? entryType,
     List<String>? tags,
   }) async {
-    final uid = _currentUserId ?? 'anonymous';
+    final uid = await _ensureUserId();
     final existing = await _localDao.getById(id, uid);
     final now = DateTime.now();
 
@@ -188,15 +189,14 @@ class JournalRepository {
         ? existing.copyWith(
             title: title,
             contentText: contentText,
-            language: language ?? existing.language,
-            entryType: entryType ?? existing.entryType,
+            entryType: 'journal',
             tags: tags ?? existing.tags,
             updatedAt: now,
           )
         : JournalEntry(
             id: id,
             userId: uid,
-            entryType: entryType ?? 'text',
+            entryType: 'journal',
             contentText: contentText,
             title: title,
             language: language ?? 'en',
@@ -205,90 +205,71 @@ class JournalRepository {
             updatedAt: now,
           );
 
-    // Update locally
+    // 1. Update in local SQLite
     await _localDao.insertOrUpdate(updated);
 
-    // Attempt remote update
+    // 2. Update in Firebase Firestore
     if (await _isOnline()) {
       try {
-        final opts = await _authOptions();
-        if (opts != null) {
-          final response = await _dio.patch(
-            '/journal/entries/$id',
-            data: {
-              'title': title,
-              'content_text': contentText,
-              'language': language,
-              'entry_type': entryType,
-              'tags': tags,
-            },
-            options: opts,
-          );
-          final remote = JournalEntry.fromJson(
-            response.data as Map<String, dynamic>,
-          );
-          await _localDao.insertOrUpdate(remote);
-          return remote;
-        }
-      } catch (_) {
-        // Kept locally as modified draft
+        debugPrint('[JournalRepository] Updating entry $id in Firebase Firestore');
+        await _userJournalsRef(uid).doc(id).set(
+              _toFirestore(updated),
+              SetOptions(merge: true),
+            );
+        updated = updated.copyWith(syncedAt: DateTime.now());
+        await _localDao.insertOrUpdate(updated);
+      } catch (e) {
+        debugPrint('[JournalRepository] Firebase update error: $e');
       }
     }
 
     return updated;
   }
 
-  /// Soft deletes a journal entry locally and on the server (FE-4).
+  /// Deletes a journal entry in SQLite and Firebase.
   Future<void> deleteEntry(String id) async {
-    final uid = _currentUserId ?? 'anonymous';
+    final uid = await _ensureUserId();
     await _localDao.softDelete(id, uid);
 
     if (await _isOnline()) {
       try {
-        final opts = await _authOptions();
-        if (opts != null) {
-          await _dio.delete(
-            '/journal/entries/$id',
-            queryParameters: {'soft': true},
-            options: opts,
-          );
-        }
-      } catch (_) {}
+        debugPrint('[JournalRepository] Deleting entry $id from Firebase Firestore');
+        await _userJournalsRef(uid).doc(id).delete();
+      } catch (e) {
+        debugPrint('[JournalRepository] Firebase delete error: $e');
+      }
     }
   }
 
-  /// Synchronizes all offline drafts with the server (FE-5, REL-1).
-  Future<int> syncOfflineDrafts() async {
-    final uid = _currentUserId ?? 'anonymous';
-    final drafts = await _localDao.getUnsyncedDrafts(uid);
-    if (drafts.isEmpty) return 0;
-
+  /// Syncs unsynced local drafts to Firebase.
+  Future<int> syncDrafts() async {
+    final uid = await _ensureUserId();
     if (!await _isOnline()) return 0;
 
-    final opts = await _authOptions();
-    if (opts == null) return 0;
-
+    int syncedCount = 0;
     try {
-      final payload = {'entries': drafts.map((e) => e.toJson()).toList()};
-      final response = await _dio.post(
-        '/journal/sync',
-        data: payload,
-        options: opts,
-      );
-
-      final syncedIds = List<String>.from(response.data['synced_ids'] ?? []);
-      if (syncedIds.isNotEmpty) {
-        await _localDao.batchMarkSynced(syncedIds, DateTime.now());
+      final pending = await _localDao.getPendingSync(uid);
+      for (final entry in pending) {
+        if (!entry.isDeleted) {
+          await _userJournalsRef(uid).doc(entry.id).set(_toFirestore(entry));
+          final synced = entry.copyWith(
+            isDraft: false,
+            syncedAt: DateTime.now(),
+          );
+          await _localDao.insertOrUpdate(synced);
+          syncedCount++;
+        }
       }
-      return syncedIds.length;
-    } catch (_) {
-      return 0;
+    } catch (e) {
+      debugPrint('[JournalRepository] syncDrafts error: $e');
     }
+    return syncedCount;
   }
 
+  Future<int> syncOfflineDrafts() => syncDrafts();
+
   Future<int> getPendingDraftsCount() async {
-    final uid = _currentUserId ?? 'anonymous';
-    final drafts = await _localDao.getUnsyncedDrafts(uid);
-    return drafts.length;
+    final uid = await _ensureUserId();
+    return await _localDao.countPendingSync(uid);
   }
 }

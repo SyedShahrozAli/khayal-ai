@@ -8,6 +8,8 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
 import '../../activity/model/exercise_session.dart';
 import '../../common/ui/widgets/scenic_sun_illustration.dart';
+import '../../status/ui/view_model/daily_user_status_view_model.dart';
+import '../../status/ui/widgets/mental_status_history_section.dart';
 import 'state/progress_state.dart';
 import 'view_model/progress_view_model.dart';
 
@@ -25,7 +27,12 @@ class ProgressScreen extends ConsumerWidget {
       body: SafeArea(
         child: RefreshIndicator(
           color: const Color(0xFFF7A81B),
-          onRefresh: () => ref.refresh(progressViewModelProvider.future),
+          onRefresh: () async {
+            await Future.wait([
+              ref.refresh(progressViewModelProvider.future),
+              ref.refresh(dailyStatusHistoryProvider.future),
+            ]);
+          },
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics(),
@@ -135,6 +142,10 @@ class ProgressScreen extends ConsumerWidget {
 
                       // 3. Weekly Rhythm Card (Almond Cream, borderless)
                       _buildWeeklyRhythmCard(context, state),
+                      const SizedBox(height: 28),
+
+                      // 3B. Daily Mental Wellness Timeline (XLM-RoBERTa + Conversational Model)
+                      const MentalStatusHistorySection(),
                       const SizedBox(height: 28),
 
                       // 4. Recent Sessions

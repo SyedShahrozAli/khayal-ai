@@ -9,6 +9,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
 import '../../activity/repository/activity_repository.dart';
 import '../../main/ui/view_model/home_view_model.dart';
+import '../../status/ui/view_model/daily_user_status_view_model.dart';
 import '../model/breathing_exercise.dart';
 import '../model/wellness_catalog.dart';
 
@@ -96,6 +97,7 @@ class _BreathingSessionScreenState extends ConsumerState<BreathingSessionScreen>
           completed: true,
         );
     await ref.read(homeViewModelProvider.notifier).refreshStreak();
+    ref.read(dailyUserStatusViewModelProvider.notifier).refreshStatus();
   }
 
   Future<void> _exit() async {

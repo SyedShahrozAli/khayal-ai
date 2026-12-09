@@ -12,6 +12,7 @@ import '../../../theme/app_theme.dart';
 import '../../common/ui/widgets/scenic_sun_illustration.dart';
 import '../../journal/model/journal_entry.dart';
 import '../../journal/ui/journal_write_screen.dart';
+import '../../status/ui/widgets/daily_status_card.dart';
 import 'view_model/home_state.dart';
 import 'view_model/home_view_model.dart';
 
@@ -72,6 +73,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
           // ── 3. Today's Check-in Hero Section ──────────────────────────────
           _buildCheckInSection(state),
+          const SizedBox(height: 24),
+
+          // ── 3B. Daily User Mental Status Card (XLM + Conversational AI) ───
+          DailyStatusCard(
+            onWriteJournal: () => widget.onTabChange?.call(1),
+            onOpenActivities: () => widget.onTabChange?.call(3),
+          ),
           const SizedBox(height: 28),
 
           // ── 4. Quick Journal Section ──────────────────────────────────────

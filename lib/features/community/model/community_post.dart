@@ -9,6 +9,8 @@ class CommunityPost {
   final List<String> likedBy;
   final int commentCount;
   final String status;
+  final String authorId;
+  final String postType; // 'public' | 'private'
 
   const CommunityPost({
     required this.id,
@@ -19,7 +21,11 @@ class CommunityPost {
     this.likedBy = const [],
     this.commentCount = 0,
     this.status = 'approved',
+    this.authorId = '',
+    this.postType = 'public',
   });
+
+  bool get isPublic => postType != 'private';
 
   CommunityPost copyWith({
     String? id,
@@ -30,6 +36,8 @@ class CommunityPost {
     List<String>? likedBy,
     int? commentCount,
     String? status,
+    String? authorId,
+    String? postType,
   }) {
     return CommunityPost(
       id: id ?? this.id,
@@ -40,6 +48,8 @@ class CommunityPost {
       likedBy: likedBy ?? this.likedBy,
       commentCount: commentCount ?? this.commentCount,
       status: status ?? this.status,
+      authorId: authorId ?? this.authorId,
+      postType: postType ?? this.postType,
     );
   }
 
@@ -58,6 +68,9 @@ class CommunityPost {
           .toList(),
       commentCount: data['commentCount'] as int? ?? 0,
       status: data['status'] as String? ?? 'approved',
+      authorId: data['authorId'] as String? ?? '',
+      postType: data['postType'] as String? ??
+          (data['isPublic'] == false ? 'private' : 'public'),
     );
   }
 

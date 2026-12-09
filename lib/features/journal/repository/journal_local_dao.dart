@@ -132,6 +132,15 @@ class JournalLocalDao {
     return results.map(_fromMap).toList();
   }
 
+  Future<List<JournalEntry>> getPendingSync(String userId) async {
+    return getUnsyncedDrafts(userId);
+  }
+
+  Future<int> countPendingSync(String userId) async {
+    final drafts = await getUnsyncedDrafts(userId);
+    return drafts.length;
+  }
+
   Future<void> markSynced(String id, DateTime syncedAt) async {
     final db = await _db;
     await db.update(

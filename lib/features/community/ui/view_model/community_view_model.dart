@@ -26,10 +26,12 @@ class CommunityViewModel extends AsyncNotifier<List<CommunityPost>> {
   Future<void> createPost({
     required String body,
     required String category,
+    String postType = 'public',
   }) async {
     final createdPost = await _repository.createPost(
       body: body,
       category: category,
+      postType: postType,
     );
     final previousList = state.value ?? [];
     state = AsyncData([
@@ -43,6 +45,22 @@ class CommunityViewModel extends AsyncNotifier<List<CommunityPost>> {
     } catch (_) {
       // Retain optimistic list
     }
+  }
+
+  Future<void> updatePostType({
+    required String postId,
+    required String postType,
+  }) async {
+    final currentList = state.value ?? [];
+    final updatedList = currentList.map((p) {
+      if (p.id == postId) {
+        return p.copyWith(postType: postType);
+      }
+      return p;
+    }).toList();
+    state = AsyncData(updatedList);
+
+    await _repository.updatePostType(postId: postId, postType: postType);
   }
 
   Future<void> toggleLike(CommunityPost post) async {

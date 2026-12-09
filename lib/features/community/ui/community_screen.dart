@@ -258,9 +258,15 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                       itemCount: filteredPosts.length,
                       itemBuilder: (context, index) {
                         final post = filteredPosts[index];
+                        final currentUid = ref
+                            .read(communityRepositoryProvider)
+                            .auth
+                            .currentUser
+                            ?.uid;
 
                         return _PostCard(
                           post: post,
+                          currentUserId: currentUid,
                           onLike: () {
                             ref
                                 .read(communityViewModelProvider.notifier)
@@ -268,6 +274,21 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                           },
                           onComment: () => _showComments(context, post),
                           onReport: (reason) => _report(post, reason),
+                          onTogglePostType: (newType) async {
+                            await ref
+                                .read(communityViewModelProvider.notifier)
+                                .updatePostType(
+                                  postId: post.id,
+                                  postType: newType,
+                                );
+                            if (context.mounted) {
+                              context.showSuccessSnackBar(
+                                newType == 'public'
+                                    ? 'Post is now Public and visible to other users 🌐'
+                                    : 'Post is now Private (only visible to you) 🔒',
+                              );
+                            }
+                          },
                         );
                       },
                     ),
@@ -287,8 +308,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
           backgroundColor: AppColors.watermelon100,
           foregroundColor: Colors.white,
           elevation: 4,
-          icon: const Icon(Icons.edit_outlined),
-          label: const Text('Share anonymously'),
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('New Post'),
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
@@ -393,6 +414,7 @@ class _ComposerSheetState extends ConsumerState<_ComposerSheet> {
   final _controller = TextEditingController();
 
   String _category = 'Support';
+  String _postType = 'public'; // 'public' | 'private'
   bool _isSubmitting = false;
 
   @override
@@ -413,13 +435,20 @@ class _ComposerSheetState extends ConsumerState<_ComposerSheet> {
     setState(() => _isSubmitting = true);
 
     try {
-      await ref
-          .read(communityViewModelProvider.notifier)
-          .createPost(body: body, category: _category);
+      await ref.read(communityViewModelProvider.notifier).createPost(
+        body: body,
+        category: _category,
+        postType: _postType,
+      );
 
       if (!mounted) return;
 
       Navigator.of(context).pop();
+      context.showSuccessSnackBar(
+        _postType == 'public'
+            ? 'Post shared with community 🌐'
+            : 'Post saved privately 🔒',
+      );
     } catch (error) {
       if (!mounted) return;
 
@@ -485,33 +514,9 @@ class _ComposerSheetState extends ConsumerState<_ComposerSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    'Share anonymously',
+                    'Create Post',
                     style: AppTheme.title20.copyWith(
                       color: context.primaryTextColor,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.cempedak20.withValues(
-                      alpha: context.isDarkMode ? 0.2 : 0.6,
-                    ),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: AppColors.cempedak80.withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Text(
-                    'Private by default',
-                    style: AppTheme.label12.copyWith(
-                      color: context.isDarkMode
-                          ? AppColors.cempedak40
-                          : const Color(0xFF7A5800),
-                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -519,12 +524,166 @@ class _ComposerSheetState extends ConsumerState<_ComposerSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Your identity is never shown in the community.',
+              'Share your reflections, progress, or thoughts with Khayal.',
               style: AppTheme.body12.copyWith(
                 color: context.secondaryTextColor,
               ),
             ),
             const SizedBox(height: 16),
+
+            // ── Visibility / Post Type Toggle (Public vs Private) ─────────
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: context.isDarkMode
+                    ? const Color(0xFF161722)
+                    : const Color(0xFFEDE6DA),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: _isSubmitting
+                          ? null
+                          : () => setState(() => _postType = 'public'),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: _postType == 'public'
+                              ? (context.isDarkMode
+                                  ? const Color(0xFF282B42)
+                                  : Colors.white)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: _postType == 'public'
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.05),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.public_rounded,
+                              size: 16,
+                              color: _postType == 'public'
+                                  ? const Color(0xFF2E7D32)
+                                  : context.secondaryTextColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Public Post',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: _postType == 'public'
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: _postType == 'public'
+                                    ? context.primaryTextColor
+                                    : context.secondaryTextColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: _isSubmitting
+                          ? null
+                          : () => setState(() => _postType = 'private'),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: _postType == 'private'
+                              ? (context.isDarkMode
+                                  ? const Color(0xFF282B42)
+                                  : Colors.white)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: _postType == 'private'
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.05),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.lock_outline_rounded,
+                              size: 16,
+                              color: _postType == 'private'
+                                  ? const Color(0xFFB57000)
+                                  : context.secondaryTextColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Private Post',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: _postType == 'private'
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: _postType == 'private'
+                                    ? context.primaryTextColor
+                                    : context.secondaryTextColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // Explanatory hint banner
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                children: [
+                  Icon(
+                    _postType == 'public'
+                        ? Icons.info_outline_rounded
+                        : Icons.lock_clock_outlined,
+                    size: 13,
+                    color: _postType == 'public'
+                        ? const Color(0xFF2E7D32)
+                        : const Color(0xFFB57000),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _postType == 'public'
+                          ? 'Public: Visible to everyone in the community feed.'
+                          : 'Private: Visible only to you in your personal feed.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: context.secondaryTextColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
 
             DropdownButtonFormField<String>(
               initialValue: _category,
@@ -594,9 +753,18 @@ class _ComposerSheetState extends ConsumerState<_ComposerSheet> {
                         color: Colors.white,
                       ),
                     )
-                  : const Icon(Icons.shield_outlined),
+                  : Icon(
+                      _postType == 'public'
+                          ? Icons.public_rounded
+                          : Icons.lock_outline_rounded,
+                      size: 20,
+                    ),
               label: Text(
-                _isSubmitting ? 'Checking your post...' : 'Post anonymously',
+                _isSubmitting
+                    ? 'Publishing post...'
+                    : (_postType == 'public'
+                        ? 'Publish to Community'
+                        : 'Save as Private Post'),
               ),
             ),
           ],
@@ -611,16 +779,22 @@ class _PostCard extends StatelessWidget {
   final VoidCallback onLike;
   final VoidCallback onComment;
   final ValueChanged<String> onReport;
+  final ValueChanged<String>? onTogglePostType;
+  final String? currentUserId;
 
   const _PostCard({
     required this.post,
     required this.onLike,
     required this.onComment,
     required this.onReport,
+    this.onTogglePostType,
+    this.currentUserId,
   });
 
   @override
   Widget build(BuildContext context) {
+    final isAuthor = post.authorId.isNotEmpty && post.authorId == currentUserId;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -635,26 +809,97 @@ class _PostCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  post.category,
-                  style: AppTheme.label12.copyWith(
-                    color: AppColors.watermelon70,
-                  ),
+                child: Row(
+                  children: [
+                    Text(
+                      post.category,
+                      style: AppTheme.label12.copyWith(
+                        color: AppColors.watermelon70,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: post.isPublic
+                            ? const Color(0xFF4CAF50).withValues(alpha: 0.12)
+                            : const Color(0xFFF7A81B).withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            post.isPublic
+                                ? Icons.public_rounded
+                                : Icons.lock_outline_rounded,
+                            size: 11,
+                            color: post.isPublic
+                                ? const Color(0xFF2E7D32)
+                                : const Color(0xFFB57000),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            post.isPublic ? 'Public' : 'Private',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: post.isPublic
+                                  ? const Color(0xFF2E7D32)
+                                  : const Color(0xFFB57000),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
               PopupMenuButton<String>(
-                onSelected: onReport,
+                onSelected: (action) {
+                  if (action == 'toggle_post_type') {
+                    final newType = post.isPublic ? 'private' : 'public';
+                    onTogglePostType?.call(newType);
+                  } else {
+                    onReport(action);
+                  }
+                },
                 icon: const Icon(Icons.more_horiz),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
+                itemBuilder: (_) => [
+                  if (isAuthor)
+                    PopupMenuItem(
+                      value: 'toggle_post_type',
+                      child: Row(
+                        children: [
+                          Icon(
+                            post.isPublic
+                                ? Icons.lock_outline_rounded
+                                : Icons.public_rounded,
+                            size: 16,
+                            color: context.primaryTextColor,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            post.isPublic
+                                ? 'Make Private'
+                                : 'Make Public (Visible to all)',
+                          ),
+                        ],
+                      ),
+                    ),
+                  const PopupMenuItem(
                     value: 'Harmful or unsafe content',
                     child: Text('Report harmful content'),
                   ),
-                  PopupMenuItem(
+                  const PopupMenuItem(
                     value: 'Spam or irrelevant content',
                     child: Text('Report spam'),
                   ),
-                  PopupMenuItem(
+                  const PopupMenuItem(
                     value: 'Something else',
                     child: Text('Report something else'),
                   ),
@@ -674,14 +919,22 @@ class _PostCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.visibility_off_outlined,
-                size: 16,
-                color: context.secondaryTextColor,
+                post.isPublic
+                    ? Icons.public_rounded
+                    : Icons.lock_outline_rounded,
+                size: 15,
+                color: post.isPublic
+                    ? const Color(0xFF2E7D32)
+                    : context.secondaryTextColor,
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  post.anonymousName,
+                  post.isPublic
+                      ? (post.anonymousName.isNotEmpty
+                          ? post.anonymousName
+                          : 'Anonymous member')
+                      : 'Private (Only you)',
                   style: AppTheme.body12.copyWith(
                     color: context.secondaryTextColor,
                   ),

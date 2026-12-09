@@ -7,6 +7,7 @@ import '../features/authentication/ui/otp_screen.dart';
 import '../features/authentication/ui/register_screen.dart';
 import '../features/authentication/ui/sign_in_screen.dart';
 import '../features/authentication/ui/welcome_screen.dart';
+import '../features/chat/ui/chat_screen.dart';
 import '../features/journal/model/journal_entry.dart';
 import '../features/journal/ui/journal_screen.dart';
 import '../features/journal/ui/journal_write_screen.dart';
@@ -162,6 +163,10 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: Routes.languages,
       pageBuilder: (context, state) => state.slidePage(const LanguagesScreen()),
+    ),
+    GoRoute(
+      path: Routes.chat,
+      pageBuilder: (context, state) => state.slidePage(const ChatScreen()),
     ),
   ],
 );
