@@ -5,6 +5,7 @@ enum MainTab {
   home(HugeIcons.strokeRoundedHome01, 'menuHome'),
   journal(HugeIcons.strokeRoundedBook02, 'menuJournal'),
   chat(HugeIcons.strokeRoundedMessage01, 'menuChat'),
+  therapists(Icons.medical_services_outlined, 'menuTherapists'),
   wellness(Icons.spa_outlined, 'menuWellness'),
   progress(Icons.insights_outlined, 'menuProgress'),
   community(HugeIcons.strokeRoundedUserGroup, 'menuCommunity'),

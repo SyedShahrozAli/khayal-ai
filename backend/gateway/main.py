@@ -52,6 +52,10 @@ def _resolve(path: str) -> tuple[str, str] | None:
 )
 async def proxy(request: Request, full_path: str):
     path = "/" + full_path
+    if path == "/api":
+        path = "/"
+    elif path.startswith("/api/"):
+        path = path[4:]
     resolved = _resolve(path)
 
     if resolved is None:

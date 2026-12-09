@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../constants/constants.dart';
+import '../../../environment/env.dart';
 
 part 'api_client.g.dart';
 
@@ -12,7 +13,8 @@ ApiClient apiClient(Ref ref) {
 }
 
 class ApiClient {
-  static const String _baseUrl = 'https://example.com/api';
+  static final String _baseUrl =
+      '${Env.apiBaseUrl.replaceFirst(RegExp(r'/+$'), '')}/api';
   static const int _timeout = 30000; // 30 seconds
 
   late final Dio _dio;
@@ -96,7 +98,14 @@ class ApiClient {
 
     switch (response.statusCode) {
       case 400:
-        return BadRequestException(response.data['message']);
+      case 422:
+        return BadRequestException(
+          _responseMessage(response, 'The request was not accepted.'),
+        );
+      case 409:
+        return ConflictException(
+          _responseMessage(response, 'The requested slot is no longer available.'),
+        );
       case 401:
         return UnauthorizedException();
       case 403:
@@ -109,6 +118,14 @@ class ApiClient {
         return UnknownException();
     }
   }
+
+  String _responseMessage(Response response, String fallback) {
+    final data = response.data;
+    if (data is Map) {
+      return (data['detail'] ?? data['message'])?.toString() ?? fallback;
+    }
+    return fallback;
+  }
 }
 
 class _LoggingInterceptor extends Interceptor {
@@ -117,7 +134,9 @@ class _LoggingInterceptor extends Interceptor {
     debugPrint(
       '${Constants.tag} REQUEST[${options.method}] => PATH: ${options.path}',
     );
-    debugPrint('${Constants.tag} Headers: ${options.headers}');
+    final headers = Map<String, dynamic>.from(options.headers)
+      ..removeWhere((key, _) => key.toLowerCase() == 'authorization');
+    debugPrint('${Constants.tag} Headers: $headers');
     debugPrint('${Constants.tag} Data: ${options.data}');
     super.onRequest(options, handler);
   }
@@ -152,37 +171,72 @@ class _ErrorInterceptor extends Interceptor {
 // Custom Exceptions
 class TimeoutException implements Exception {
   final String message = 'Connection timeout';
+
+  @override
+  String toString() => message;
 }
 
 class NoInternetException implements Exception {
   final String message = 'No internet connection';
+
+  @override
+  String toString() => message;
 }
 
 class RequestCancelledException implements Exception {
   final String message = 'Request cancelled';
+
+  @override
+  String toString() => message;
 }
 
 class BadRequestException implements Exception {
   final String message;
   BadRequestException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+class ConflictException implements Exception {
+  final String message;
+  ConflictException(this.message);
+
+  @override
+  String toString() => message;
 }
 
 class UnauthorizedException implements Exception {
   final String message = 'Unauthorized access';
+
+  @override
+  String toString() => message;
 }
 
 class ForbiddenException implements Exception {
   final String message = 'Access forbidden';
+
+  @override
+  String toString() => message;
 }
 
 class NotFoundException implements Exception {
   final String message = 'Resource not found';
+
+  @override
+  String toString() => message;
 }
 
 class ServerException implements Exception {
   final String message = 'Internal server error';
+
+  @override
+  String toString() => message;
 }
 
 class UnknownException implements Exception {
   final String message = 'An unknown error occurred';
+
+  @override
+  String toString() => message;
 }

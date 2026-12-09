@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from core.database import connect_db, close_db
 from core.firebase import init_firebase
-from router import router
+from router import mobile_router, router
 
 
 @asynccontextmanager
@@ -21,6 +21,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Khayal AI — Therapist Service", version="1.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 app.include_router(router)
+app.include_router(mobile_router)
 
 @app.get("/health")
 async def health():

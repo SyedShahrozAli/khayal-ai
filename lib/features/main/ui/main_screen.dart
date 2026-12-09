@@ -11,6 +11,7 @@ import '../../community/ui/community_screen.dart';
 import '../../journal/ui/journal_screen.dart';
 import '../../profile/ui/profile_screen.dart';
 import '../../progress/ui/progress_screen.dart';
+import '../../therapist/ui/therapist_directory_screen.dart';
 import '../../wellness/ui/wellness_library_screen.dart';
 import '../model/main_tab.dart';
 import 'home_screen.dart';
@@ -33,6 +34,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     ),
     const JournalScreen(),
     const ChatScreen(),
+    const TherapistDirectoryScreen(),
     const WellnessLibraryScreen(),
     const ProgressScreen(),
     const CommunityScreen(),

@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional, List
+from typing import Literal, Optional, List
 from datetime import datetime
 from enum import Enum
 
@@ -75,3 +75,54 @@ class AppointmentResponse(BaseModel):
 
 class AppointmentStatusUpdate(BaseModel):
     status: AppointmentStatus
+
+
+# Mobile-safe therapist directory and seeker appointment contract.
+class TherapistDirectoryItem(BaseModel):
+    therapistId: str
+    displayName: str
+    avatarUrl: Optional[str] = None
+    specialties: List[str]
+    yearsOfExperience: int
+    bio: str
+    sessionFormat: str
+    languages: List[str]
+    sessionFeePkr: int
+
+
+class TherapistDirectoryResponse(BaseModel):
+    therapists: List[TherapistDirectoryItem]
+
+
+class DirectoryAvailabilitySlot(BaseModel):
+    id: str
+    date: str
+    startTime: str
+    endTime: str
+    sessionFormat: str
+    sessionFeePkr: int
+
+
+class DirectoryAvailabilityResponse(BaseModel):
+    slots: List[DirectoryAvailabilitySlot]
+
+
+class SeekerAppointmentCreate(BaseModel):
+    therapistId: str
+    slotId: str
+    sessionFormat: Literal["online", "in_person"]
+    consentToShareData: bool = False
+
+
+class SeekerAppointmentResponse(BaseModel):
+    id: str
+    therapistId: str
+    therapistName: str
+    therapistAvatarUrl: Optional[str] = None
+    slotId: str
+    scheduledAt: datetime
+    durationMinutes: int
+    sessionFormat: Literal["online", "in_person"]
+    status: Literal["confirmed", "completed", "cancelled"]
+    consentToShareData: bool
+    createdAt: datetime
