@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -13,8 +15,34 @@ ApiClient apiClient(Ref ref) {
 }
 
 class ApiClient {
-  static final String _baseUrl =
-      '${Env.apiBaseUrl.replaceFirst(RegExp(r'/+$'), '')}/api';
+  static final String _baseUrl = _resolveBaseUrl();
+
+  static String _resolveBaseUrl() {
+    const buildTimeUrl = String.fromEnvironment('API_BASE_URL');
+    final configuredUrl =
+        (buildTimeUrl.isNotEmpty ? buildTimeUrl : Env.apiBaseUrl)
+            .trim()
+            .replaceFirst(RegExp(r'/+$'), '');
+    final fallbackUrl = kDebugMode
+        ? (Platform.isAndroid
+              ? 'http://10.0.2.2:8000'
+              : 'http://localhost:8000')
+        : '';
+    final host = configuredUrl.isNotEmpty ? configuredUrl : fallbackUrl;
+    if (host.isEmpty) {
+      throw StateError(
+        'API_BASE_URL is missing. Configure it in .env and regenerate Envied, or pass --dart-define=API_BASE_URL=<gateway URL>.',
+      );
+    }
+    return '$host/api';
+  }
+
+  static Uri resolveUri(String value) {
+    final uri = Uri.parse(value);
+    if (uri.hasScheme) return uri;
+    return Uri.parse(_baseUrl).resolveUri(uri);
+  }
+
   static const int _timeout = 30000; // 30 seconds
 
   late final Dio _dio;

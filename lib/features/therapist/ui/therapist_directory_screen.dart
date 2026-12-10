@@ -3,9 +3,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../environment/env.dart';
+import '../../common/remote/api_client.dart';
 import '../model/therapist.dart';
 import '../repository/therapist_repository.dart';
+import 'my_sessions_screen.dart';
 
 class TherapistDirectoryScreen extends ConsumerWidget {
   const TherapistDirectoryScreen({super.key});
@@ -15,7 +16,18 @@ class TherapistDirectoryScreen extends ConsumerWidget {
     final therapists = ref.watch(therapistDirectoryProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('therapistsTitle'))),
+      appBar: AppBar(
+        title: Text(context.tr('therapistsTitle')),
+        actions: [
+          IconButton(
+            tooltip: context.tr('mySessions'),
+            icon: const Icon(Icons.event_note_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const MySessionsScreen()),
+            ),
+          ),
+        ],
+      ),
       body: therapists.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => _LoadError(
@@ -69,10 +81,10 @@ class _TherapistDetailsScreenState
   bool _isBooking = false;
 
   List<String> _formatsFor(TherapistAvailabilitySlot slot) {
-    if (slot.sessionFormat == 'both') return const ['online', 'in_person'];
-    if (slot.sessionFormat == 'in_person' ||
-        slot.sessionFormat == 'in-person') {
-      return const ['in_person'];
+    if (slot.sessionFormat == 'both') return const ['online', 'in-person'];
+    if (slot.sessionFormat == 'in-person' ||
+        slot.sessionFormat == 'in_person') {
+      return const ['in-person'];
     }
     return const ['online'];
   }
@@ -83,7 +95,6 @@ class _TherapistDetailsScreenState
       await ref
           .read(therapistRepositoryProvider)
           .bookAppointment(
-            therapistId: widget.therapist.therapistId,
             slotId: slot.id,
             sessionFormat: _sessionFormat,
             consentToShareData: _consentToShareData,
@@ -96,6 +107,7 @@ class _TherapistDetailsScreenState
       ref.invalidate(
         therapistAvailabilityProvider(widget.therapist.therapistId),
       );
+      ref.invalidate(seekerAppointmentsProvider);
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(context.tr('bookingSuccess'))));
@@ -370,14 +382,9 @@ class _TherapistAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final avatar = therapist.avatarUrl?.trim();
-    final parsedAvatar = avatar == null || avatar.isEmpty
+    final avatarUri = avatar == null || avatar.isEmpty
         ? null
-        : Uri.parse(avatar);
-    final avatarUri = parsedAvatar == null
-        ? null
-        : parsedAvatar.hasScheme
-        ? parsedAvatar
-        : Uri.parse(Env.apiBaseUrl).resolve(parsedAvatar.toString());
+        : ApiClient.resolveUri(avatar);
     final initials = therapist.displayName.trim().isEmpty
         ? '?'
         : therapist.displayName.trim()[0].toUpperCase();

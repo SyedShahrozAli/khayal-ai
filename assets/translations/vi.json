@@ -11,7 +11,6 @@
   "validatorInvalidEmailFormat": "Email không hợp lệ",
   "validatorInvalidPhoneFormat": "Số điện thoại không hợp lệ",
   "validatorPasswordNotMatch": "Mật khẩu không trùng khớp!",
-
   "welcome": "Xin chào đến với Flutter MVVM Riverpod!",
   "welcomeDescription": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.",
   "alreadyHaveAccount": "Đã có tài khoản?",
@@ -28,14 +27,12 @@
   "signInAgreementMiddle": "\nvà ",
   "signInAgreementSuffix": " của chúng tôi",
   "continueAsGuest": "Tiếp tục với tư cách khách",
-
   "otpVerification": "Xác thực OTP",
   "otpEnterTitle": "Chúng tôi đã gửi mã OTP gồm 6 chữ số tới email của bạn",
   "otpEnterDescription": "Bạn có thể nhập mã OTP ở đây hoặc nhấn vào nút trong email.",
   "didNotReceiveOtp": "Không nhận được mã OTP?",
   "tryAgainAfter": "Bạn có thể gửi một link đăng nhập khác sau {} giây.",
   "resendOtp": "Gửi lại OTP",
-
   "menuHome": "Trang chủ",
   "menuSettings": "Cài đặt",
   "menuJournal": "Nhật ký",
@@ -44,7 +41,6 @@
   "menuCommunity": "Cộng đồng",
   "menuWellness": "Thư giãn",
   "menuProgress": "Tiến độ",
-
   "therapistsTitle": "Đặt lịch với chuyên gia",
   "therapistDetails": "Thông tin chuyên gia",
   "noTherapists": "Hiện không có chuyên gia nào.",
@@ -62,11 +58,9 @@
   "bookingSuccess": "Bạn đã đặt lịch thành công.",
   "bookingFailed": "Không thể đặt lịch này",
   "retry": "Thử lại",
-
   "goodMorning": "Chào buổi sáng",
   "goodAfternoon": "Chào buổi chiều",
   "goodEvening": "Chào buổi tối",
-
   "general": "Tổng quan",
   "preferences": "Tham chiếu",
   "dangerousZone": "Khác",
@@ -91,7 +85,6 @@
   "deleteAccount": "Xoá tài khoản",
   "deleteAccountTitle": "Xác nhận xoá tài khoản",
   "deleteAccountMessage": "Bạn có chắc chắn muốn xoá tài khoản?",
-
   "premium": "Premium",
   "premiumLifetime": "Premium Vĩnh Viễn",
   "until": "đến",
@@ -131,5 +124,11 @@
   "purchaseError": "Mua hàng thất bại",
   "restorePurchasesSuccess": "Đã khôi phục thành công các gói đã mua",
   "noActivePurchases": "Không tìm thấy gói đã mua",
-  "restorePurchasesError": "Không thể khôi phục các gói đã mua"
+  "restorePurchasesError": "Không thể khôi phục các gói đã mua",
+  "mySessions": "Lịch hẹn của tôi",
+  "noSessions": "Bạn chưa có lịch hẹn nào.",
+  "sessionsLoadFailed": "Không thể tải lịch hẹn.",
+  "sessionConfirmed": "Đã xác nhận",
+  "sessionCancelled": "Đã hủy",
+  "sessionCompleted": "Đã hoàn thành"
 }

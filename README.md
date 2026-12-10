@@ -122,3 +122,10 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## ⭐ Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=namanh11611/flutter_mvvm_riverpod&type=date&legend=top-left)](https://www.star-history.com/#namanh11611/flutter_mvvm_riverpod&type=date&legend=top-left)
+
+
+## Mobile therapist directory and bookings
+
+The mobile therapist directory and bookings use the same API and Firestore records as the therapist portal. Start the web portal backend on port 4000 and the mobile API gateway on port 8000. The gateway forwards `/therapist/*` and `/seeker/*` to the web API. Set `KHAYAL_WEB_API_BASE_URL` on the gateway if the web API is not at `http://localhost:4000/api`.
+
+Set `API_BASE_URL` to the gateway origin in the Flutter `.env` and regenerate Envied before building with `dart run build_runner build --build-filter="lib/environment/env.g.dart"`. For an Android emulator on the same computer, use `http://10.0.2.2:8000`; for a physical device, use the computer's reachable LAN address and port 8000. Alternatively pass `--dart-define=API_BASE_URL=<gateway origin>` to the Flutter build.

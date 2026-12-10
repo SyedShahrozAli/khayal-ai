@@ -11,7 +11,6 @@
   "validatorInvalidEmailFormat": "Invalid email format",
   "validatorInvalidPhoneFormat": "Invalid phone number format",
   "validatorPasswordNotMatch": "Passwords do not match!",
-
   "welcome": "Welcome to Flutter MVVM Riverpod!",
   "welcomeDescription": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.",
   "alreadyHaveAccount": "Already have an account?",
@@ -28,14 +27,12 @@
   "signInAgreementMiddle": "\nand ",
   "signInAgreementSuffix": "",
   "continueAsGuest": "Continue as guest",
-
   "otpVerification": "OTP Verification",
   "otpEnterTitle": "We've sent a 6-digit OTP to your email",
   "otpEnterDescription": "You can enter the OTP here or click the button in the email.",
   "didNotReceiveOtp": "Didn't receive the OTP?",
   "tryAgainAfter": "You can send another login link after {} seconds.",
   "resendOtp": "Resend OTP",
-
   "menuHome": "Home",
   "menuSettings": "Settings",
   "menuJournal": "Journal",
@@ -44,7 +41,6 @@
   "menuCommunity": "Community",
   "menuWellness": "Wellness",
   "menuProgress": "Progress",
-
   "therapistsTitle": "Book a therapist",
   "therapistDetails": "Therapist details",
   "noTherapists": "No therapists are available right now.",
@@ -61,12 +57,10 @@
   "signInToBook": "Sign in to book a session.",
   "bookingSuccess": "Your session is booked.",
   "bookingFailed": "Could not book this session",
-  "retry": "Retry",
-
+  "retry": "Try again",
   "goodMorning": "Good Morning",
   "goodAfternoon": "Good Afternoon",
   "goodEvening": "Good Evening",
-
   "general": "General",
   "preferences": "Preferences",
   "dangerousZone": "Other",
@@ -91,7 +85,6 @@
   "deleteAccount": "Delete account",
   "deleteAccountTitle": "Delete account confirmation",
   "deleteAccountMessage": "Are you sure you want to delete account?",
-
   "premium": "Premium",
   "premiumLifetime": "Lifetime Premium",
   "until": "until",
@@ -131,5 +124,11 @@
   "purchaseError": "Purchase failed",
   "restorePurchasesSuccess": "Your purchases have been restored successfully",
   "noActivePurchases": "No active purchases found",
-  "restorePurchasesError": "Failed to restore purchases"
+  "restorePurchasesError": "Failed to restore purchases",
+  "mySessions": "My sessions",
+  "noSessions": "You have no booked sessions yet.",
+  "sessionsLoadFailed": "Could not load your sessions.",
+  "sessionConfirmed": "Confirmed",
+  "sessionCancelled": "Cancelled",
+  "sessionCompleted": "Completed"
 }

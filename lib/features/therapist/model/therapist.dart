@@ -64,3 +64,48 @@ class TherapistAvailabilitySlot {
     );
   }
 }
+
+class SeekerAppointment {
+  const SeekerAppointment({
+    required this.id,
+    required this.therapistId,
+    required this.therapistName,
+    required this.scheduledAt,
+    required this.durationMinutes,
+    required this.sessionFormat,
+    required this.status,
+    required this.createdAt,
+    this.therapistAvatarUrl,
+    this.consentToShareData = false,
+  });
+
+  final String id;
+  final String therapistId;
+  final String therapistName;
+  final String? therapistAvatarUrl;
+  final DateTime scheduledAt;
+  final int durationMinutes;
+  final String sessionFormat;
+  final String status;
+  final bool consentToShareData;
+  final DateTime createdAt;
+
+  /// The portals schedule sessions in Pakistan Standard Time (UTC+05:00).
+  DateTime get scheduledAtPakistan =>
+      scheduledAt.toUtc().add(const Duration(hours: 5));
+
+  factory SeekerAppointment.fromJson(Map<String, dynamic> json) {
+    return SeekerAppointment(
+      id: json['id'] as String,
+      therapistId: json['therapistId'] as String,
+      therapistName: json['therapistName'] as String? ?? 'Therapist',
+      therapistAvatarUrl: json['therapistAvatarUrl'] as String?,
+      scheduledAt: DateTime.parse(json['scheduledAt'] as String),
+      durationMinutes: (json['durationMinutes'] as num).toInt(),
+      sessionFormat: json['sessionFormat'] as String,
+      status: json['status'] as String,
+      consentToShareData: json['consentToShareData'] as bool? ?? false,
+      createdAt: DateTime.parse(json['createdAt'] as String),
+    );
+  }
+}
