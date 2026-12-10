@@ -17,7 +17,9 @@ class Routes {
   static const journal = '/journal';
   static const journalEdit = '/journal/edit';
   static const wellness = '/wellness';
+  static const worryToStep = '/wellness/worry-to-step';
   static const wellnessSession = '/wellness/session';
+  static const wellnessGames = '/wellness/games';
   static const wellnessGame = '/wellness/game';
   static const progress = '/progress';
   static const chat = '/chat';
