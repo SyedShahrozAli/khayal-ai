@@ -84,29 +84,42 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                     style: AppTheme.body16,
                   ),
                   const SizedBox(height: 16),
-                  Center(
-                    child: Pinput(
-                      length: 6,
-                      controller: otpController,
-                      defaultPinTheme: PinTheme(
-                        width: 48,
-                        height: 48,
-                        textStyle: AppTheme.body16,
-                        decoration: BoxDecoration(
-                          border: Border.all(color: context.secondaryTextColor),
-                          borderRadius: BorderRadius.circular(16),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final pinWidth = ((constraints.maxWidth - 48) / 6)
+                          .clamp(32.0, 48.0)
+                          .toDouble();
+                      return Center(
+                        child: Pinput(
+                          length: 6,
+                          controller: otpController,
+                          separatorBuilder: (_) => const SizedBox(width: 8),
+                          defaultPinTheme: PinTheme(
+                            width: pinWidth,
+                            height: 48,
+                            textStyle: AppTheme.body16,
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: context.secondaryTextColor,
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 16),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        LocaleKeys.didNotReceiveOtp.tr(),
-                        style: AppTheme.body14.copyWith(
-                          color: context.secondaryTextColor,
+                      Expanded(
+                        child: Text(
+                          LocaleKeys.didNotReceiveOtp.tr(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.body14.copyWith(
+                            color: context.secondaryTextColor,
+                          ),
                         ),
                       ),
                       TextButton(
@@ -123,6 +136,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                             : null,
                         child: Text(
                           LocaleKeys.resendOtp.tr(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTheme.title12,
                         ),
                       ),

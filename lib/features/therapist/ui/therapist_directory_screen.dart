@@ -5,8 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../model/therapist.dart';
 import '../repository/therapist_repository.dart';
-import '../../../theme/app_colors.dart';
-import '../../../theme/app_theme.dart';
 import 'my_sessions_screen.dart';
 
 class TherapistDirectoryScreen extends ConsumerStatefulWidget {
@@ -25,6 +23,7 @@ class _TherapistDirectoryScreenState
   Widget build(BuildContext context) {
     final therapists = ref.watch(therapistDirectoryProvider);
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -67,14 +66,22 @@ class _TherapistDirectoryScreenState
               padding: const EdgeInsets.fromLTRB(18, 10, 18, 30),
               children: [
                 Container(
-                  padding: const EdgeInsets.all(22),
+                  padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [AppTheme.primaryColor, Color(0xFF5D43C6)],
+                      colors: [Color(0xFFF9B828), Color(0xFFF5A310)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
-                    borderRadius: BorderRadius.circular(26),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: const Color(0xFFDF9100)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFF5A310).withValues(alpha: 0.22),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -83,19 +90,21 @@ class _TherapistDirectoryScreenState
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.16),
+                          color: const Color(
+                            0xFF221400,
+                          ).withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: const Icon(
                           Icons.spa_outlined,
-                          color: Colors.white,
+                          color: Color(0xFF221400),
                         ),
                       ),
                       const SizedBox(height: 18),
                       Text(
                         context.tr('therapistDirectoryIntro'),
                         style: theme.textTheme.titleLarge?.copyWith(
-                          color: Colors.white,
+                          color: const Color(0xFF221400),
                           fontWeight: FontWeight.w800,
                           height: 1.15,
                         ),
@@ -104,7 +113,7 @@ class _TherapistDirectoryScreenState
                       Text(
                         context.tr('therapistDirectorySupport'),
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.88),
+                          color: const Color(0xFF4E3003),
                           height: 1.4,
                         ),
                       ),
@@ -123,11 +132,15 @@ class _TherapistDirectoryScreenState
                     contentPadding: const EdgeInsets.symmetric(vertical: 16),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide(color: AppColors.mono20),
+                      borderSide: BorderSide(
+                        color: theme.colorScheme.outlineVariant,
+                      ),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide(color: AppColors.mono20),
+                      borderSide: BorderSide(
+                        color: theme.colorScheme.outlineVariant,
+                      ),
                     ),
                   ),
                 ),
@@ -148,13 +161,17 @@ class _TherapistDirectoryScreenState
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                        color: isDark
+                            ? const Color(0xFF493617)
+                            : const Color(0xFFFFF0CE),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         '${visibleItems.length}',
                         style: theme.textTheme.labelLarge?.copyWith(
-                          color: AppTheme.primaryColor,
+                          color: isDark
+                              ? const Color(0xFFFFD166)
+                              : const Color(0xFF865400),
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -171,7 +188,9 @@ class _TherapistDirectoryScreenState
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surface,
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: AppColors.mono20),
+                      border: Border.all(
+                        color: theme.colorScheme.outlineVariant,
+                      ),
                     ),
                     child: Column(
                       children: [
@@ -180,7 +199,9 @@ class _TherapistDirectoryScreenState
                               ? Icons.support_agent_outlined
                               : Icons.search_off_rounded,
                           size: 42,
-                          color: AppTheme.primaryColor,
+                          color: isDark
+                              ? const Color(0xFFFFD166)
+                              : const Color(0xFF865400),
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -306,7 +327,9 @@ class _TherapistDetailsScreenState
           Text(
             therapist.displayName,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineSmall,
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(color: Colors.black),
           ),
           const SizedBox(height: 8),
           Center(
@@ -446,22 +469,30 @@ class _TherapistCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    const accent = Color(0xFF865400);
+    const accentSurface = Color(0xFFFFF0CE);
+    const cardSurface = Color(0xFFFFF8E8);
+    const cardText = Color(0xFF302B34);
+    const cardSecondaryText = Color(0xFF665F57);
+    const cardBorder = Color(0xFFE8DCC6);
     final isOnline =
         therapist.sessionFormat == 'online' ||
         therapist.sessionFormat == 'both';
     return Card(
+      color: cardSurface,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      elevation: 1.5,
-      shadowColor: AppTheme.primaryColor.withValues(alpha: 0.08),
+      elevation: 2,
+      shadowColor: const Color(0xFFF5A310).withValues(alpha: 0.12),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: AppColors.mono20.withValues(alpha: 0.8)),
+        borderRadius: BorderRadius.circular(26),
+        side: const BorderSide(color: cardBorder),
       ),
       child: InkWell(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(26),
         child: Padding(
-          padding: const EdgeInsets.all(17),
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -473,8 +504,8 @@ class _TherapistCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: AppTheme.primaryColor.withValues(alpha: 0.18),
-                        width: 2,
+                        color: accent.withValues(alpha: 0.55),
+                        width: 2.5,
                       ),
                     ),
                     child: _TherapistAvatar(therapist: therapist, size: 62),
@@ -489,6 +520,7 @@ class _TherapistCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleMedium?.copyWith(
+                            color: cardText,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -499,7 +531,7 @@ class _TherapistCard extends StatelessWidget {
                             args: [therapist.yearsOfExperience.toString()],
                           ),
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.mono80,
+                            color: cardSecondaryText,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -529,7 +561,7 @@ class _TherapistCard extends StatelessWidget {
                   Icon(
                     Icons.arrow_forward_ios_rounded,
                     size: 16,
-                    color: AppTheme.primaryColor,
+                    color: accent,
                   ),
                 ],
               ),
@@ -547,15 +579,13 @@ class _TherapistCard extends StatelessWidget {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: AppTheme.primaryColor.withValues(
-                              alpha: 0.08,
-                            ),
+                            color: accentSurface,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
                             specialty,
                             style: theme.textTheme.labelSmall?.copyWith(
-                              color: AppTheme.primaryColor,
+                              color: accent,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -565,29 +595,60 @@ class _TherapistCard extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 14),
-              Divider(height: 1, color: AppColors.mono20),
+              const Divider(height: 1, color: cardBorder),
               const SizedBox(height: 12),
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Icon(
-                    Icons.payments_outlined,
-                    size: 18,
-                    color: AppTheme.primaryColor,
-                  ),
-                  const SizedBox(width: 7),
-                  Text(
-                    'PKR ${NumberFormat.decimalPattern().format(therapist.sessionFeePkr)}',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accentSurface,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.payments_outlined, size: 17, color: accent),
+                        const SizedBox(width: 6),
+                        Text(
+                          'PKR ${NumberFormat.decimalPattern().format(therapist.sessionFeePkr)}',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: accent,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const Spacer(),
-                  Text(
-                    context.tr('viewTherapistProfile'),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: AppTheme.primaryColor,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          context.tr('viewTherapistProfile'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: accent,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 17,
+                        color: accent,
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -610,21 +671,23 @@ class _ProfileTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: Theme.of(
-          context,
-        ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        color: const Color(0xFFF2EAD8),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: AppColors.mono80),
+          Icon(icon, size: 13, color: const Color(0xFF665F57)),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: AppColors.mono80),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(
+                context,
+              ).textTheme.labelSmall?.copyWith(color: const Color(0xFF665F57)),
+            ),
           ),
         ],
       ),
