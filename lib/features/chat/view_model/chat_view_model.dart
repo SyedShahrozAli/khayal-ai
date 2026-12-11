@@ -9,7 +9,7 @@ import '../service/chat_api_service.dart';
 class ChatState {
   final List<ChatMessage> messages;
   final bool isThinking;
-  final String? thinkingPhase; // 'Checking safety...', 'Khayal-AI is reflecting...'
+  final String? thinkingPhase;
   final String? errorMessage;
 
   const ChatState({
@@ -34,8 +34,9 @@ class ChatState {
   }
 }
 
-final chatViewModelProvider =
-    NotifierProvider<ChatViewModel, ChatState>(ChatViewModel.new);
+final chatViewModelProvider = NotifierProvider<ChatViewModel, ChatState>(
+  ChatViewModel.new,
+);
 
 class ChatViewModel extends Notifier<ChatState> {
   late ChatApiService _apiService;
@@ -65,15 +66,12 @@ class ChatViewModel extends Notifier<ChatState> {
     if (trimmed.isEmpty || state.isThinking) return;
 
     // 1. Add user message immediately
-    final userMessage = ChatMessage(
-      content: trimmed,
-      isUser: true,
-    );
+    final userMessage = ChatMessage(content: trimmed, isUser: true);
 
     state = state.copyWith(
       messages: [...state.messages, userMessage],
       isThinking: true,
-      thinkingPhase: 'Checking safety...',
+      thinkingPhase: 'Khayal-AI is reflecting...',
       errorMessage: null,
     );
 
@@ -140,11 +138,14 @@ class ChatViewModel extends Notifier<ChatState> {
           ? history.sublist(history.length - 6)
           : history;
 
-      while (recentHistory.isNotEmpty && recentHistory.first['role'] != 'user') {
+      while (recentHistory.isNotEmpty &&
+          recentHistory.first['role'] != 'user') {
         recentHistory.removeAt(0);
       }
 
-      debugPrint('[ChatViewModel] Calling /api/generate with message: "$trimmed" and history count: ${recentHistory.length}');
+      debugPrint(
+        '[ChatViewModel] Calling /api/generate with message: "$trimmed" and history count: ${recentHistory.length}',
+      );
 
       final response = await _apiService.generateReply(
         message: trimmed,

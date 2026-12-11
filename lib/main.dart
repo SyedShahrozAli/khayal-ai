@@ -90,6 +90,7 @@ class MainApp extends ConsumerWidget {
     final themeMode = ref.watch(appThemeModeProvider);
 
     return MaterialApp.router(
+      title: 'Khayal-AI',
       theme: context.lightTheme,
       darkTheme: context.darkTheme,
       themeMode: themeMode.value,

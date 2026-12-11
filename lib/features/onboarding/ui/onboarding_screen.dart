@@ -506,7 +506,7 @@ class _PersonalizingViewState extends State<_PersonalizingView>
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 60),
               child: Text(
-                'Taking a moment to tailor Khayal AI to your unique rhythm and needs.',
+                'Taking a moment to tailor Khayal-AI to your unique rhythm and needs.',
                 textAlign: TextAlign.center,
                 style: AppTheme.body14.copyWith(
                   color: context.secondaryTextColor,

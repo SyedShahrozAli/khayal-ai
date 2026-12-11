@@ -107,14 +107,14 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               Container(
                 alignment: Alignment.centerLeft,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text("Welcome to Khayal AI", style: AppTheme.title32),
+                child: Text("Welcome to Khayal-AI", style: AppTheme.title32),
               ),
               const SizedBox(height: 24),
               Container(
                 alignment: Alignment.centerLeft,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
-                  "Get started on improvement journey with Khayal AI",
+                  "Get started on improvement journey with Khayal-AI",
                   style: AppTheme.body16,
                 ),
               ),

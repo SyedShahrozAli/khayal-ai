@@ -20,11 +20,7 @@ class SeverityResult {
   });
 
   factory SeverityResult.safeDefault() {
-    return const SeverityResult(
-      label: 'minimal',
-      score: 1.0,
-      isSevere: false,
-    );
+    return const SeverityResult(label: 'minimal', score: 1.0, isSevere: false);
   }
 }
 
@@ -32,31 +28,30 @@ class ChatApiResponse {
   final String reply;
   final List<RetrievedCard> retrievedCards;
 
-  const ChatApiResponse({
-    required this.reply,
-    this.retrievedCards = const [],
-  });
+  const ChatApiResponse({required this.reply, this.retrievedCards = const []});
 }
 
 class ChatApiService {
-  static const String baseUrl = 'https://imprudent-putdown-punctual.ngrok-free.dev';
+  static const String baseUrl =
+      'https://imprudent-putdown-punctual.ngrok-free.dev';
 
   final Dio _dio;
 
   ChatApiService({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: baseUrl,
-                connectTimeout: const Duration(seconds: 60),
-                receiveTimeout: const Duration(minutes: 3),
-                headers: {
-                  'Content-Type': 'application/json',
-                  'accept': 'application/json',
-                  'ngrok-skip-browser-warning': 'true',
-                },
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: baseUrl,
+              connectTimeout: const Duration(seconds: 60),
+              receiveTimeout: const Duration(minutes: 3),
+              headers: {
+                'Content-Type': 'application/json',
+                'accept': 'application/json',
+                'ngrok-skip-browser-warning': 'true',
+              },
+            ),
+          );
 
   /// 1. Check severity using XLM-RoBERTa at /predict
   Future<SeverityResult> checkSeverity(String text) async {
@@ -76,10 +71,12 @@ class ChatApiService {
           final predictions = data['predictions'] as List;
           if (predictions.isNotEmpty) {
             final first = predictions[0] as Map<String, dynamic>;
-            final label = (first['label'] as String? ?? 'minimal').toLowerCase();
+            final label = (first['label'] as String? ?? 'minimal')
+                .toLowerCase();
             final score = (first['score'] as num? ?? 0.0).toDouble();
 
-            final isSevere = label.contains('severe') ||
+            final isSevere =
+                label.contains('severe') ||
                 label == 'critical' ||
                 label == 'crisis';
 
@@ -93,7 +90,9 @@ class ChatApiService {
       }
       return SeverityResult.safeDefault();
     } catch (e) {
-      debugPrint('[ChatApiService] checkSeverity notice (falling back to safe default): $e');
+      debugPrint(
+        '[ChatApiService] checkSeverity notice (falling back to safe default): $e',
+      );
       return SeverityResult.safeDefault();
     }
   }
@@ -104,25 +103,39 @@ class ChatApiService {
     required List<Map<String, String>> history,
   }) async {
     try {
-      // Skill type instruction specified to improve conversational empathy
       const skillPrompt =
-          'You are a non diagnostic therapy assistant to help people with anxiety and depression with empathy, understanding and helpful tips.';
+          '''You are Khayal-AI, a warm, attentive mental-wellness conversation partner. Be natural and specific to what the person just said. Listen first; do not sound like a search engine, report, or scripted therapist.
 
-      // Construct combined prompt including the skill instruction
-      final promptWithSkill = history.isEmpty
-          ? '$skillPrompt\n\nUser: $message\nAssistant:'
-          : '$skillPrompt\n\n${history.map((h) => "${h['role'] == 'user' ? 'User' : 'Assistant'}: ${h['content']}").join("\n")}\n\nUser: $message\nAssistant:';
+Use the conversation history to follow the thread and remember what the person has already shared. Respond to the latest message directly. For personal or emotional sharing, reflect one specific detail or feeling, then offer a warm, simple response. For factual questions, answer directly without forced empathy.
+
+Keep ordinary replies brief and conversational: usually two or three sentences and about 60 words or fewer. If the person asks for steps or a detailed explanation, give at most three short steps and stay under about 100 words. Do not restate the question, add a generic introduction, or pad the answer with extra advice. Ask at most one follow-up question, and only when it helps. It is fine to end with a supportive statement instead of a question.
+
+Always finish the current sentence and thought before stopping. Prefer a shorter complete reply over adding another point that may be cut off. Do not start a list or new paragraph unless you can complete it.
+
+You are not a clinician and must not diagnose, prescribe, or claim certainty about a person's mental health. Keep suggestions gentle, practical, and non-judgmental.''';
+
+      final transcript = [
+        ...history.map(
+          (h) =>
+              "${h['role'] == 'user' ? 'User' : 'Assistant'}: ${h['content']}",
+        ),
+        'User: $message',
+        'Assistant:',
+      ].join('\n');
+      final promptWithSkill = '$skillPrompt\n\nConversation:\n$transcript';
 
       // Required schema includes 'prompt' (required by FastAPI) along with 'message', 'history', etc.
       final payload = <String, dynamic>{
         'prompt': promptWithSkill,
         'message': message,
         'history': history,
-        'max_new_tokens': 180,
+        'max_new_tokens': _maxReplyTokens(message),
         'temperature': 0.7,
       };
 
-      debugPrint('[ChatApiService] Sending /api/generate payload keys: ${payload.keys.toList()}');
+      debugPrint(
+        '[ChatApiService] Sending /api/generate payload keys: ${payload.keys.toList()}',
+      );
 
       final response = await _dio.post(
         '/api/generate',
@@ -133,7 +146,9 @@ class ChatApiService {
         ),
       );
 
-      debugPrint('[ChatApiService] /api/generate response status: ${response.statusCode}');
+      debugPrint(
+        '[ChatApiService] /api/generate response status: ${response.statusCode}',
+      );
 
       if (response.statusCode == 200 && response.data != null) {
         final dynamic data = response.data;
@@ -141,7 +156,8 @@ class ChatApiService {
         final List<RetrievedCard> cards = [];
 
         if (data is Map<String, dynamic>) {
-          replyText = data['reply'] as String? ??
+          replyText =
+              data['reply'] as String? ??
               data['response'] as String? ??
               data['generated_text'] as String? ??
               data['text'] as String? ??
@@ -159,7 +175,8 @@ class ChatApiService {
         } else if (data is List && data.isNotEmpty) {
           final first = data[0];
           if (first is Map<String, dynamic>) {
-            replyText = first['generated_text'] as String? ??
+            replyText =
+                first['generated_text'] as String? ??
                 first['reply'] as String? ??
                 first['text'] as String? ??
                 '';
@@ -180,21 +197,35 @@ class ChatApiService {
               'I am here with you. Can you tell me a little more about what is on your mind?';
         }
 
-        return ChatApiResponse(
-          reply: replyText,
-          retrievedCards: cards,
-        );
+        return ChatApiResponse(reply: replyText, retrievedCards: cards);
       }
 
       throw Exception('Unexpected response format from server');
     } on DioException catch (e) {
-      debugPrint('[ChatApiService] DioException: ${e.response?.statusCode} -> ${e.response?.data}');
+      debugPrint(
+        '[ChatApiService] DioException: ${e.response?.statusCode} -> ${e.response?.data}',
+      );
       debugPrint('[ChatApiService] DioException error message: ${e.message}');
       rethrow;
     } catch (e) {
       debugPrint('[ChatApiService] generateReply error: $e');
       rethrow;
     }
+  }
+
+  int _maxReplyTokens(String message) {
+    final normalized = message.toLowerCase();
+    final asksForDepth = RegExp(
+      r'\b(explain|steps|plan|guide|help me|why|how do|what should|in detail|break down)\b',
+    ).hasMatch(normalized);
+
+    if (asksForDepth || message.trim().split(RegExp(r'\s+')).length >= 35) {
+      return 200;
+    }
+    if (message.trim().split(RegExp(r'\s+')).length <= 8) {
+      return 100;
+    }
+    return 145;
   }
 
   /// Generates a concise, one short line statement summarizing the user's mental wellness for the day.
@@ -213,7 +244,9 @@ class ChatApiService {
         buffer.writeln('- Journal Reflections: $journalSnippets');
       }
       if (activities.isNotEmpty) {
-        buffer.writeln('- Completed Wellness Activities: ${activities.join(', ')}');
+        buffer.writeln(
+          '- Completed Wellness Activities: ${activities.join(', ')}',
+        );
       }
 
       final prompt =
@@ -243,7 +276,8 @@ class ChatApiService {
         final dynamic data = response.data;
         String line = '';
         if (data is Map<String, dynamic>) {
-          line = data['reply'] as String? ??
+          line =
+              data['reply'] as String? ??
               data['response'] as String? ??
               data['generated_text'] as String? ??
               data['text'] as String? ??

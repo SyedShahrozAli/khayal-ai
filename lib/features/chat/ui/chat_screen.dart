@@ -126,7 +126,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollCtrl.hasClients) {
         _scrollCtrl.animateTo(
-          _scrollCtrl.position.maxScrollExtent + 120,
+          _scrollCtrl.position.maxScrollExtent,
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeOut,
         );
@@ -163,16 +163,30 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             Expanded(
               child: ListView.builder(
                 controller: _scrollCtrl,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                itemCount: chatState.messages.length + (chatState.isThinking ? 1 : 0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                itemCount:
+                    chatState.messages.length + (chatState.isThinking ? 1 : 0),
                 itemBuilder: (context, index) {
-                  if (index == chatState.messages.length && chatState.isThinking) {
-                    return _buildThinkingBubble(chatState.thinkingPhase, isDark);
+                  if (index == chatState.messages.length &&
+                      chatState.isThinking) {
+                    return _buildThinkingBubble(
+                      chatState.thinkingPhase,
+                      isDark,
+                    );
                   }
 
                   final message = chatState.messages[index];
                   final isLatest = (index == chatState.messages.length - 1);
-                  return _buildMessageItem(context, message, isDark, isLatest: isLatest, isThinking: chatState.isThinking);
+                  return _buildMessageItem(
+                    context,
+                    message,
+                    isDark,
+                    isLatest: isLatest,
+                    isThinking: chatState.isThinking,
+                  );
                 },
               ),
             ),
@@ -260,7 +274,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     ),
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFBDDC90).withValues(alpha: 0.4),
                         borderRadius: BorderRadius.circular(10),
@@ -341,7 +358,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           if (message.severityLabel != null)
             Padding(
               padding: const EdgeInsets.only(right: 6, bottom: 4),
-              child: _buildSeverityBadge(message.severityLabel!, message.severityScore),
+              child: _buildSeverityBadge(
+                message.severityLabel!,
+                message.severityScore,
+              ),
             ),
 
           Row(
@@ -353,7 +373,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   constraints: BoxConstraints(
                     maxWidth: MediaQuery.sizeOf(context).width * 0.78,
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   decoration: const BoxDecoration(
                     color: Color(0xFFDE6B48),
                     borderRadius: BorderRadius.only(
@@ -429,7 +452,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   constraints: BoxConstraints(
                     maxWidth: MediaQuery.sizeOf(context).width * 0.82,
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                   decoration: BoxDecoration(
                     color: isDark ? const Color(0xFF1E202B) : Colors.white,
                     borderRadius: const BorderRadius.only(
@@ -460,30 +486,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             ],
           ),
 
-          // Retrieved Psychoeducation Cards (if present)
+          // Keep retrieved references available without making every reply feel like search results.
           if (message.retrievedCards.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(left: 36, top: 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Helpful Practices & Insights:',
+              padding: const EdgeInsets.only(left: 36, top: 4),
+              child: Theme(
+                data: Theme.of(
+                  context,
+                ).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(bottom: 4),
+                  dense: true,
+                  title: Text(
+                    'Explore a related practice',
                     style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF8B6B56),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white60 : const Color(0xFF8B6B56),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  ...message.retrievedCards.map((card) {
+                  children: message.retrievedCards.take(2).map((card) {
                     return _buildRetrievedCard(context, card, isDark);
-                  }),
-                ],
+                  }).toList(),
+                ),
               ),
             ),
-
-
 
           Padding(
             padding: const EdgeInsets.only(top: 4, left: 38),
@@ -501,7 +529,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   }
 
   /// Interactive Psychoeducation Card returned by /api/generate
-  Widget _buildRetrievedCard(BuildContext context, RetrievedCard card, bool isDark) {
+  Widget _buildRetrievedCard(
+    BuildContext context,
+    RetrievedCard card,
+    bool isDark,
+  ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -565,7 +597,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   }
 
   /// Emergency Crisis Interception Card (Shown when XLM severity is severe)
-  Widget _buildCrisisMessageCard(BuildContext context, ChatMessage message, bool isDark) {
+  Widget _buildCrisisMessageCard(
+    BuildContext context,
+    ChatMessage message,
+    bool isDark,
+  ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(18),
@@ -783,11 +819,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       ),
       child: Text(
         display,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          color: fg,
-        ),
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: fg),
       ),
     );
   }
@@ -861,7 +893,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   padding: const EdgeInsets.only(right: 8),
                   child: ActionChip(
                     onPressed: () => _sendMessage(prompt),
-                    backgroundColor: isDark ? const Color(0xFF222432) : Colors.white,
+                    backgroundColor: isDark
+                        ? const Color(0xFF222432)
+                        : Colors.white,
                     side: BorderSide(
                       color: isDark ? Colors.white12 : const Color(0xFFE5DDD0),
                     ),
@@ -908,7 +942,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         children: [
           // Speech-to-text mic button
           ScaleTransition(
-            scale: _isListening ? _pulseAnimation : const AlwaysStoppedAnimation(1.0),
+            scale: _isListening
+                ? _pulseAnimation
+                : const AlwaysStoppedAnimation(1.0),
             child: GestureDetector(
               onTap: _toggleListening,
               child: Container(
@@ -917,7 +953,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 decoration: BoxDecoration(
                   color: _isListening
                       ? const Color(0xFFEF798A)
-                      : (isDark ? const Color(0xFF272938) : const Color(0xFFF3ECE1)),
+                      : (isDark
+                            ? const Color(0xFF272938)
+                            : const Color(0xFFF3ECE1)),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -937,7 +975,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF252837) : const Color(0xFFF4EFE7),
+                color: isDark
+                    ? const Color(0xFF252837)
+                    : const Color(0xFFF4EFE7),
                 borderRadius: BorderRadius.circular(24),
               ),
               child: TextField(

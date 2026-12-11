@@ -777,7 +777,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Khayal AI',
+                            'Khayal-AI',
                             style: AppTheme.body14.copyWith(
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
