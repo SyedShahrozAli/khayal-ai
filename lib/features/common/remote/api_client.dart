@@ -117,12 +117,20 @@ class ApiClient {
       case DioExceptionType.connectionError:
         return NoInternetException();
       default:
-        return UnknownException();
+        return UnknownException(error.message ?? 'An unknown error occurred');
     }
   }
 
   Exception _handleResponseError(Response? response) {
     if (response == null) return UnknownException();
+    if (response.statusCode != null && response.statusCode! >= 500) {
+      return ServerException(
+        _responseMessage(
+          response,
+          'The session server could not complete the request.',
+        ),
+      );
+    }
 
     switch (response.statusCode) {
       case 400:
@@ -132,7 +140,10 @@ class ApiClient {
         );
       case 409:
         return ConflictException(
-          _responseMessage(response, 'The requested slot is no longer available.'),
+          _responseMessage(
+            response,
+            'The requested slot is no longer available.',
+          ),
         );
       case 401:
         return UnauthorizedException();
@@ -150,7 +161,13 @@ class ApiClient {
   String _responseMessage(Response response, String fallback) {
     final data = response.data;
     if (data is Map) {
-      return (data['detail'] ?? data['message'])?.toString() ?? fallback;
+      final nestedError = data['error'];
+      if (nestedError is Map) {
+        final message = nestedError['message'] ?? nestedError['code'];
+        if (message != null) return message.toString();
+      }
+      final message = data['detail'] ?? data['message'];
+      if (message != null) return message.toString();
     }
     return fallback;
   }
@@ -256,14 +273,18 @@ class NotFoundException implements Exception {
 }
 
 class ServerException implements Exception {
-  final String message = 'Internal server error';
+  ServerException([this.message = 'Internal server error']);
+
+  final String message;
 
   @override
   String toString() => message;
 }
 
 class UnknownException implements Exception {
-  final String message = 'An unknown error occurred';
+  UnknownException([this.message = 'An unknown error occurred']);
+
+  final String message;
 
   @override
   String toString() => message;

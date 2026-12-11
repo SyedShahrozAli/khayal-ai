@@ -96,6 +96,121 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Private chat history. Each user can access only their own conversations.
+    match /users/{userId}/daily_state/{dateId} {
+      function isDailyStateOwner() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function validDailyState() {
+        return request.resource.data.keys().hasOnly([
+            'date', 'timezone', 'userId', 'mood', 'stress', 'anxiety',
+            'sleepQuality', 'energy', 'dailyFunctioning', 'shareWithAi',
+            'updatedAt', 'schemaVersion'
+          ])
+          && request.resource.data.date == dateId
+          && request.resource.data.userId == userId
+          && request.resource.data.timezone is string
+          && request.resource.data.mood is int
+          && request.resource.data.mood >= 0
+          && request.resource.data.mood <= 4
+          && request.resource.data.stress is int
+          && request.resource.data.stress >= 0
+          && request.resource.data.stress <= 4
+          && request.resource.data.anxiety is int
+          && request.resource.data.anxiety >= 0
+          && request.resource.data.anxiety <= 4
+          && request.resource.data.sleepQuality is int
+          && request.resource.data.sleepQuality >= 0
+          && request.resource.data.sleepQuality <= 4
+          && request.resource.data.energy is int
+          && request.resource.data.energy >= 0
+          && request.resource.data.energy <= 4
+          && request.resource.data.dailyFunctioning is int
+          && request.resource.data.dailyFunctioning >= 0
+          && request.resource.data.dailyFunctioning <= 4
+          && request.resource.data.shareWithAi is bool
+          && request.resource.data.updatedAt is timestamp
+          && request.resource.data.schemaVersion == 1;
+      }
+
+      allow get, list: if isDailyStateOwner();
+      allow create, update: if isDailyStateOwner() && validDailyState();
+      allow delete: if isDailyStateOwner();
+    }
+
+    // Legacy daily summaries are owner-only and must never contain journal text.
+    match /users/{userId}/daily_status/{dateId} {
+      function isStatusOwner() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function validDailyStatus() {
+        return request.resource.data.keys().hasOnly([
+            'date', 'user_id', 'check_in_mood_index', 'check_in_mood_label',
+            'activities_count', 'activities_list', 'severity_label',
+            'severity_score', 'ai_insight', 'updated_at', 'is_analyzed'
+          ])
+          && request.resource.data.date == dateId
+          && request.resource.data.user_id == userId
+          && request.resource.data.updated_at is timestamp;
+      }
+
+      allow get, list: if isStatusOwner();
+      allow create, update: if isStatusOwner() && validDailyStatus();
+      allow delete: if false;
+    }
+
+    // Private chat history. Each user can access only their own conversations.
+    match /users/{userId}/chatConversations/{conversationId} {
+      function isConversationOwner() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function validConversation() {
+        return request.resource.data.keys().hasOnly([
+            'title', 'preview', 'createdAt', 'updatedAt', 'messageCount'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.preview is string
+          && request.resource.data.preview.size() <= 500
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt is timestamp
+          && request.resource.data.messageCount is int
+          && request.resource.data.messageCount <= 1000;
+      }
+
+      allow get, list: if isConversationOwner();
+      allow create: if isConversationOwner() && validConversation();
+      allow update: if isConversationOwner()
+        && validConversation()
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        function validMessage() {
+          return request.resource.data.keys().hasOnly([
+              'content', 'isUser', 'timestamp', 'isCrisis', 'retrievedCards',
+              'suggestedFollowUps', 'severityLabel', 'severityScore'
+            ])
+            && request.resource.data.content is string
+            && request.resource.data.content.size() <= 10000
+            && request.resource.data.isUser is bool
+            && request.resource.data.timestamp is timestamp
+            && request.resource.data.isCrisis is bool
+            && request.resource.data.retrievedCards is list
+            && request.resource.data.suggestedFollowUps is list;
+        }
+
+        allow get, list: if request.auth != null && request.auth.uid == userId;
+        allow create, update: if request.auth != null
+          && request.auth.uid == userId
+          && validMessage();
+        allow delete: if false;
+      }
+    }
+
     // All unspecified data remains server-only.
     match /{document=**} {
       allow read, write: if false;

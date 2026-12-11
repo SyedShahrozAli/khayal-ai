@@ -210,6 +210,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
             ),
           ),
+          if (question.category == 'Wellbeing Baseline') ...[
+            const SizedBox(height: 10),
+            Text(
+              'These answers help personalize support; they are not a diagnosis.',
+              style: AppTheme.body12.copyWith(
+                color: context.secondaryTextColor,
+                height: 1.4,
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           Text(
             question.question,

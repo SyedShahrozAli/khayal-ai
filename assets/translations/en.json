@@ -52,7 +52,7 @@
   "sessionFormat": "Session format",
   "online": "Online",
   "in_person": "In person",
-  "consentToShareData": "I consent to sharing relevant information with this therapist.",
+  "consentToShareData": "I agree to share my last 7 days of check-ins with this therapist for this appointment. Journal entries stay private unless I share them separately.",
   "bookSession": "Book session",
   "signInToBook": "Sign in to book a session.",
   "bookingSuccess": "Your session is booked.",

@@ -33,7 +33,7 @@ class DailyUserStatus {
   });
 
   bool get hasData =>
-      checkInMoodIndex != null || journalCount > 0 || activitiesCount > 0;
+      checkInMoodIndex != null || activitiesCount > 0;
 
   bool get isSevere =>
       severityLabel != null &&
@@ -108,8 +108,6 @@ class DailyUserStatus {
       'user_id': userId,
       'check_in_mood_index': checkInMoodIndex,
       'check_in_mood_label': checkInMoodLabel,
-      'journal_count': journalCount,
-      'journal_snippets': journalSnippets,
       'activities_count': activitiesCount,
       'activities_list': activitiesList,
       'severity_label': severityLabel,
@@ -142,8 +140,8 @@ class DailyUserStatus {
       userId: json['user_id'] as String? ?? 'guest_user',
       checkInMoodIndex: json['check_in_mood_index'] as int?,
       checkInMoodLabel: json['check_in_mood_label'] as String?,
-      journalCount: json['journal_count'] as int? ?? 0,
-      journalSnippets: json['journal_snippets'] as String?,
+      journalCount: 0,
+      journalSnippets: null,
       activitiesCount: json['activities_count'] as int? ?? 0,
       activitiesList: parseList(json['activities_list']),
       severityLabel: json['severity_label'] as String?,
@@ -160,8 +158,8 @@ class DailyUserStatus {
       'user_id': userId,
       'check_in_mood_index': checkInMoodIndex,
       'check_in_mood_label': checkInMoodLabel,
-      'journal_count': journalCount,
-      'journal_snippets': journalSnippets,
+      'journal_count': 0,
+      'journal_snippets': null,
       'activities_count': activitiesCount,
       'activities_list': jsonEncode(activitiesList),
       'severity_label': severityLabel,
@@ -189,8 +187,8 @@ class DailyUserStatus {
       userId: map['user_id'] as String? ?? 'guest_user',
       checkInMoodIndex: map['check_in_mood_index'] as int?,
       checkInMoodLabel: map['check_in_mood_label'] as String?,
-      journalCount: map['journal_count'] as int? ?? 0,
-      journalSnippets: map['journal_snippets'] as String?,
+      journalCount: 0,
+      journalSnippets: null,
       activitiesCount: map['activities_count'] as int? ?? 0,
       activitiesList: parseList(map['activities_list']),
       severityLabel: map['severity_label'] as String?,

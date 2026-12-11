@@ -49,6 +49,10 @@ class DatabaseHelper {
       await db.execute(CommunityCommentTable.createTableQuery);
       await db.execute(JournalTable.createTableQuery);
       await db.execute(DailyUserStatusTable.createTableQuery);
+      await db.update(DailyUserStatusTable.tableName, {
+        'journal_count': 0,
+        'journal_snippets': null,
+      });
     } catch (_) {}
   }
 

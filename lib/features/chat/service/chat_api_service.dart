@@ -101,6 +101,7 @@ class ChatApiService {
   Future<ChatApiResponse> generateReply({
     required String message,
     required List<Map<String, String>> history,
+    String dailyStateContext = '',
   }) async {
     try {
       const skillPrompt =
@@ -114,6 +115,10 @@ Always finish the current sentence and thought before stopping. Prefer a shorter
 
 You are not a clinician and must not diagnose, prescribe, or claim certainty about a person's mental health. Keep suggestions gentle, practical, and non-judgmental.''';
 
+      final dailyContext = dailyStateContext.trim().isEmpty
+          ? ''
+          : '\nRecent self-reported daily check-ins (the user opted into AI personalization):\n'
+                '$dailyStateContext\nUse this only when it helps answer the latest message. Treat it as context, not a diagnosis. Do not mention private journal entries; they are not part of this data.\n';
       final transcript = [
         ...history.map(
           (h) =>
@@ -122,14 +127,22 @@ You are not a clinician and must not diagnose, prescribe, or claim certainty abo
         'User: $message',
         'Assistant:',
       ].join('\n');
-      final promptWithSkill = '$skillPrompt\n\nConversation:\n$transcript';
+      final promptWithSkill =
+          '$skillPrompt$dailyContext\n\nConversation:\n$transcript';
+      final estimatedPromptTokens = (promptWithSkill.length / 4).ceil();
+      final outputTokenReserve = _maxReplyTokens(message);
+      debugPrint(
+        '[ChatApiService] Estimated prompt: ~$estimatedPromptTokens tokens; '
+        'output reserve: $outputTokenReserve tokens. This is approximate; '
+        'the remote model context limit is server-configured.',
+      );
 
       // Required schema includes 'prompt' (required by FastAPI) along with 'message', 'history', etc.
       final payload = <String, dynamic>{
         'prompt': promptWithSkill,
         'message': message,
         'history': history,
-        'max_new_tokens': _maxReplyTokens(message),
+        'max_new_tokens': outputTokenReserve,
         'temperature': 0.7,
       };
 
@@ -231,17 +244,19 @@ You are not a clinician and must not diagnose, prescribe, or claim certainty abo
   /// Generates a concise, one short line statement summarizing the user's mental wellness for the day.
   Future<String> generateDailyInsight({
     String? moodLabel,
-    String? journalSnippets,
     List<String> activities = const [],
+    String dailyStateContext = '',
   }) async {
     try {
       final buffer = StringBuffer();
       buffer.writeln('User Daily Summary:');
+      if (dailyStateContext.trim().isNotEmpty) {
+        buffer.writeln(
+          '- Recent self-reported state: ${dailyStateContext.trim()}',
+        );
+      }
       if (moodLabel != null && moodLabel.isNotEmpty) {
         buffer.writeln('- Reported Mood: $moodLabel');
-      }
-      if (journalSnippets != null && journalSnippets.isNotEmpty) {
-        buffer.writeln('- Journal Reflections: $journalSnippets');
       }
       if (activities.isNotEmpty) {
         buffer.writeln(

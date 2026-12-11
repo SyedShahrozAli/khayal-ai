@@ -26,7 +26,7 @@ final List<SurveyQuestion> onboardingQuestions = [
   // Section 1: Clinical Triage
   const SurveyQuestion(
     id: 'depression_freq',
-    category: 'Clinical Triage',
+    category: 'Wellbeing Baseline',
     question:
         'Over the last two weeks, how often have you been bothered by feeling down, depressed, or hopeless?',
     type: QuestionType.mcq,
@@ -39,7 +39,7 @@ final List<SurveyQuestion> onboardingQuestions = [
   ),
   const SurveyQuestion(
     id: 'stress_level',
-    category: 'Clinical Triage',
+    category: 'Wellbeing Baseline',
     question:
         'On a scale of 1 to 10, how would you rate your average stress level over the past 48 hours?',
     type: QuestionType.scale,
@@ -47,23 +47,40 @@ final List<SurveyQuestion> onboardingQuestions = [
     maxScale: 10,
   ),
   const SurveyQuestion(
+    id: 'anxiety_frequency',
+    category: 'Wellbeing Baseline',
+    question:
+        'Over the last two weeks, how often has worry or anxiety made it difficult to relax?',
+    type: QuestionType.mcq,
+    options: [
+      'Not at all',
+      'Several days',
+      'More than half the days',
+      'Nearly every day',
+    ],
+  ),
+  const SurveyQuestion(
+    id: 'daily_functioning',
+    category: 'Wellbeing Baseline',
+    question:
+        'Over the last seven days, how difficult has it been to manage your usual daily activities?',
+    type: QuestionType.scale,
+    minScale: 1,
+    maxScale: 5,
+  ),
+  const SurveyQuestion(
     id: 'mood_word',
-    category: 'Clinical Triage',
+    category: 'Wellbeing Baseline',
     question: 'The one word that best describes my mood today is...',
     type: QuestionType.fillIn,
     placeholder: 'e.g., Grateful, Tired, Calm',
   ),
   const SurveyQuestion(
     id: 'sleep_quality',
-    category: 'Clinical Triage',
+    category: 'Wellbeing Baseline',
     question: 'How is your sleep quality lately?',
     type: QuestionType.mcq,
-    options: [
-      'I sleep like a baby',
-      'I have trouble falling asleep',
-      'I wake up frequently during the night',
-      'I sleep too much / can\'t get out of bed',
-    ],
+    options: ['Very poor', 'Poor', 'Fair', 'Good', 'Very good'],
   ),
 
   // Section 2: Personalization & Matching

@@ -200,6 +200,129 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     );
   }
 
+  Future<void> _showConversationHistory(bool isDark) async {
+    final viewModel = ref.read(chatViewModelProvider.notifier);
+    try {
+      final conversations = await viewModel.listConversations();
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: isDark ? const Color(0xFF1C1E2A) : Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (sheetContext) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.sizeOf(sheetContext).height * 0.72,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                  child: Text(
+                    'Your conversations',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : const Color(0xFF2A1C12),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: conversations.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              'Your saved conversations will appear here.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: isDark
+                                    ? Colors.white60
+                                    : const Color(0xFF7D6E66),
+                              ),
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          itemCount: conversations.length,
+                          separatorBuilder: (_, _) => Divider(
+                            height: 1,
+                            indent: 72,
+                            color: isDark
+                                ? Colors.white12
+                                : const Color(0xFFECE5DC),
+                          ),
+                          itemBuilder: (context, index) {
+                            final conversation = conversations[index];
+                            return ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor: isDark
+                                    ? const Color(0xFF2B2E3D)
+                                    : const Color(0xFFF6F2EB),
+                                child: Icon(
+                                  Icons.chat_bubble_outline_rounded,
+                                  color: isDark
+                                      ? Colors.white70
+                                      : const Color(0xFF8B6B56),
+                                  size: 19,
+                                ),
+                              ),
+                              title: Text(
+                                conversation.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF2A1C12),
+                                ),
+                              ),
+                              subtitle: Text(
+                                conversation.preview,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: isDark
+                                      ? Colors.white60
+                                      : const Color(0xFF7D6E66),
+                                ),
+                              ),
+                              trailing: Text(
+                                DateFormat(
+                                  'MMM d',
+                                ).format(conversation.updatedAt),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? Colors.white38
+                                      : const Color(0xFF9E8E85),
+                                ),
+                              ),
+                              onTap: () {
+                                Navigator.of(sheetContext).pop();
+                                viewModel.openConversation(conversation.id);
+                              },
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not load chat history: $error')),
+        );
+      }
+    }
+  }
+
   Widget _buildHeader(BuildContext context, bool isDark) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -309,7 +432,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             ),
           ),
 
-          // Clear / New Session
+          IconButton(
+            tooltip: 'Chat history',
+            onPressed: () => _showConversationHistory(isDark),
+            icon: Icon(
+              Icons.history_rounded,
+              color: isDark ? Colors.white70 : const Color(0xFF6E5F57),
+              size: 22,
+            ),
+          ),
+
+          // Start a fresh conversation while keeping saved chats.
           IconButton(
             tooltip: 'New Conversation',
             onPressed: () {

@@ -6,6 +6,8 @@ import '../../../../extensions/build_context_extension.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_theme.dart';
 import '../../model/daily_user_status.dart';
+import '../../repository/daily_wellbeing_checkin_repository.dart';
+import 'daily_wellbeing_checkin_sheet.dart';
 import '../view_model/daily_user_status_view_model.dart';
 
 class DailyStatusCard extends ConsumerWidget {
@@ -26,9 +28,7 @@ class DailyStatusCard extends ConsumerWidget {
       loading: () => Container(
         height: 140,
         decoration: BoxDecoration(
-          color: context.isDarkMode
-              ? const Color(0xFF1D2033)
-              : Colors.white,
+          color: context.isDarkMode ? const Color(0xFF1D2033) : Colors.white,
           borderRadius: BorderRadius.circular(24),
         ),
         child: const Center(
@@ -53,9 +53,7 @@ class DailyStatusCard extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: context.isDarkMode
-            ? const Color(0xFF1D2033)
-            : Colors.white,
+        color: context.isDarkMode ? const Color(0xFF1D2033) : Colors.white,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
@@ -118,7 +116,10 @@ class DailyStatusCard extends ConsumerWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(status.severityEmoji, style: const TextStyle(fontSize: 12)),
+                      Text(
+                        status.severityEmoji,
+                        style: const TextStyle(fontSize: 12),
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         status.friendlySeverityLabel,
@@ -147,10 +148,7 @@ class DailyStatusCard extends ConsumerWidget {
                     : const Color(0xFFF6F2EB),
                 borderRadius: BorderRadius.circular(16),
                 border: Border(
-                  left: BorderSide(
-                    color: status.severityColor,
-                    width: 3.5,
-                  ),
+                  left: BorderSide(color: status.severityColor, width: 3.5),
                 ),
               ),
               child: Text(
@@ -168,7 +166,7 @@ class DailyStatusCard extends ConsumerWidget {
             Text(
               status.hasData
                   ? 'Complete your day or tap below to analyze your mental status with XLM-RoBERTa & Khayal-AI.'
-                  : 'Check in with your mood, write reflections, or complete activities to track your daily mental wellness.',
+                  : 'Check in with your mood or complete activities to track your daily mental wellness.',
               style: TextStyle(
                 fontSize: 12,
                 color: context.secondaryTextColor,
@@ -177,7 +175,7 @@ class DailyStatusCard extends ConsumerWidget {
             ),
           const SizedBox(height: 14),
 
-          // ── Component Badges: Check-in, Journals, Activities ──────────────
+          // ── Component Badges: Check-in and Activities ────────────────────
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -189,15 +187,6 @@ class DailyStatusCard extends ConsumerWidget {
                     : 'Check-in pending',
                 active: status.checkInMoodLabel != null,
                 context: context,
-              ),
-              _buildMetricChip(
-                icon: Icons.edit_note_rounded,
-                label: status.journalCount > 0
-                    ? '${status.journalCount} reflection(s)'
-                    : 'No journals yet',
-                active: status.journalCount > 0,
-                context: context,
-                onTap: onWriteJournal,
               ),
               _buildMetricChip(
                 icon: Icons.spa_outlined,
@@ -212,32 +201,23 @@ class DailyStatusCard extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
 
-          // ── Action Row: Analyze & Re-evaluate ──────────────────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton.icon(
-                onPressed: () {
-                  ref.read(dailyUserStatusViewModelProvider.notifier).analyzeNow();
-                },
-                icon: const Icon(Icons.auto_awesome_rounded, size: 14),
-                label: Text(
-                  isAnalyzed ? 'Re-analyze Today' : 'Generate Daily Status',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFFC47B00),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                ),
-              ),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final saved = await showDailyWellbeingCheckIn(context);
+                if (saved == true) {
+                  ref.invalidate(dailyWellbeingCheckInHistoryProvider);
+                  await ref
+                      .read(dailyUserStatusViewModelProvider.notifier)
+                      .analyzeNow();
+                }
+              },
+              icon: const Icon(Icons.favorite_outline_rounded, size: 18),
+              label: const Text('Complete today’s check-in'),
+            ),
           ),
+          const SizedBox(height: 6),
         ],
       ),
     );
@@ -257,11 +237,11 @@ class DailyStatusCard extends ConsumerWidget {
         decoration: BoxDecoration(
           color: active
               ? (context.isDarkMode
-                  ? const Color(0xFF282B42)
-                  : const Color(0xFFEDE6DA))
+                    ? const Color(0xFF282B42)
+                    : const Color(0xFFEDE6DA))
               : (context.isDarkMode
-                  ? Colors.white.withValues(alpha: 0.04)
-                  : const Color(0xFFF6F2EB)),
+                    ? Colors.white.withValues(alpha: 0.04)
+                    : const Color(0xFFF6F2EB)),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(

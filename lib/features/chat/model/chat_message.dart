@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:uuid/uuid.dart';
 
 class RetrievedCard {
@@ -59,6 +60,49 @@ class ChatMessage {
     this.isError = false,
   }) : id = id ?? const Uuid().v4(),
        timestamp = timestamp ?? DateTime.now();
+
+  factory ChatMessage.fromFirestore(String id, Map<String, dynamic> data) {
+    final rawTimestamp = data['timestamp'];
+    final timestamp = rawTimestamp is Timestamp
+        ? rawTimestamp.toDate()
+        : DateTime.tryParse(rawTimestamp?.toString() ?? '') ?? DateTime.now();
+    final rawCards = data['retrievedCards'];
+    final cards = rawCards is List
+        ? rawCards
+              .whereType<Map>()
+              .map(
+                (card) =>
+                    RetrievedCard.fromJson(Map<String, dynamic>.from(card)),
+              )
+              .toList()
+        : const <RetrievedCard>[];
+    final rawFollowUps = data['suggestedFollowUps'];
+
+    return ChatMessage(
+      id: id,
+      content: data['content'] as String? ?? '',
+      isUser: data['isUser'] as bool? ?? false,
+      timestamp: timestamp,
+      severityLabel: data['severityLabel'] as String?,
+      severityScore: (data['severityScore'] as num?)?.toDouble(),
+      isCrisis: data['isCrisis'] as bool? ?? false,
+      retrievedCards: cards,
+      suggestedFollowUps: rawFollowUps is List
+          ? rawFollowUps.whereType<String>().toList()
+          : const [],
+    );
+  }
+
+  Map<String, dynamic> toFirestore() => {
+    'content': content,
+    'isUser': isUser,
+    'timestamp': Timestamp.fromDate(timestamp),
+    'isCrisis': isCrisis,
+    'retrievedCards': retrievedCards.map((card) => card.toJson()).toList(),
+    'suggestedFollowUps': suggestedFollowUps,
+    if (severityLabel != null) 'severityLabel': severityLabel,
+    if (severityScore != null) 'severityScore': severityScore,
+  };
 
   ChatMessage copyWith({
     String? content,

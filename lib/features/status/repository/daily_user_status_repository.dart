@@ -12,32 +12,33 @@ import '../../../constants/database_constants.dart';
 import '../../../utils/database_helper.dart';
 import '../../activity/repository/activity_repository.dart';
 import '../../chat/service/chat_api_service.dart';
-import '../../journal/repository/journal_repository.dart';
 import '../model/daily_user_status.dart';
+import 'daily_wellbeing_checkin_repository.dart';
 
-final dailyUserStatusRepositoryProvider =
-    Provider<DailyUserStatusRepository>((ref) {
+final dailyUserStatusRepositoryProvider = Provider<DailyUserStatusRepository>((
+  ref,
+) {
   return DailyUserStatusRepository(
-    journalRepo: ref.watch(journalRepositoryProvider),
     activityRepo: ref.watch(activityRepositoryProvider),
     chatApi: ref.watch(chatApiServiceProvider),
+    checkInRepo: ref.watch(dailyWellbeingCheckInRepositoryProvider),
   );
 });
 
 class DailyUserStatusRepository {
-  final JournalRepository _journalRepo;
   final ActivityRepository _activityRepo;
   final ChatApiService _chatApi;
+  final DailyWellbeingCheckInRepository _checkInRepo;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   DailyUserStatusRepository({
-    required JournalRepository journalRepo,
     required ActivityRepository activityRepo,
     required ChatApiService chatApi,
-  })  : _journalRepo = journalRepo,
-        _activityRepo = activityRepo,
-        _chatApi = chatApi;
+    required DailyWellbeingCheckInRepository checkInRepo,
+  }) : _activityRepo = activityRepo,
+       _chatApi = chatApi,
+       _checkInRepo = checkInRepo;
 
   Future<Database> get _db => DatabaseHelper.instance.database;
 
@@ -66,8 +67,8 @@ class DailyUserStatusRepository {
         '${now.day.toString().padLeft(2, '0')}';
   }
 
-  /// Aggregates check-in mood, journals, and activities for the given date.
-  /// Runs XLM-RoBERTa for severity and conversational model for a 1-line summary.
+  /// Aggregates self-reported mood and completed activities for the given date.
+  /// Journal entries are private and never read by this status pipeline.
   /// Persists in local SQLite and Firebase Firestore.
   Future<DailyUserStatus> compileAndProcessStatus({
     String? targetDate,
@@ -83,6 +84,7 @@ class DailyUserStatusRepository {
     int? moodIndex;
     String? moodLabel;
     final prefs = await SharedPreferences.getInstance();
+    await _scrubLegacyJournalFields(uid, prefs);
     if (prefs.getString(Constants.moodDateKey) == date) {
       moodIndex = prefs.getInt(Constants.moodKey);
     }
@@ -103,23 +105,16 @@ class DailyUserStatusRepository {
       }
     }
 
-    // 3. Fetch journals written on this date
-    final allJournals = await _journalRepo.fetchEntries();
-    final dayJournals = allJournals.where((j) {
-      return _dateString(j.createdAt.toLocal()) == date && !j.isDeleted;
-    }).toList();
-
-    final journalCount = dayJournals.length;
-    final journalSnippetBuffer = StringBuffer();
-    for (final j in dayJournals) {
-      final t = j.title?.trim() ?? '';
-      final c = j.contentText.trim();
-      if (t.isNotEmpty) journalSnippetBuffer.write('$t: ');
-      journalSnippetBuffer.write('$c\n');
+    final todayCheckIn = date == _dateString()
+        ? await _checkInRepo.getToday()
+        : null;
+    if (todayCheckIn != null) {
+      moodIndex = todayCheckIn.mood;
+      const labels = ['Very Sad', 'Sad', 'Okay', 'Happy', 'Excited'];
+      moodLabel = labels[todayCheckIn.mood.clamp(0, 4).toInt()];
     }
-    final journalSnippets = journalSnippetBuffer.toString().trim();
 
-    // 4. Fetch completed wellness activities on this date
+    // 3. Fetch completed wellness activities on this date
     final daySessions = await _activityRepo.getTodayExerciseSessions(
       DateTime.tryParse(date),
     );
@@ -127,8 +122,8 @@ class DailyUserStatusRepository {
     final activitiesCount = daySessions.length;
 
     // Check if new data has arrived since last analysis
-    final hasNewData = existing == null ||
-        existing.journalCount != journalCount ||
+    final hasNewData =
+        existing == null ||
         existing.activitiesCount != activitiesCount ||
         existing.checkInMoodIndex != moodIndex;
 
@@ -137,22 +132,30 @@ class DailyUserStatusRepository {
     String? aiInsight = existing?.aiInsight;
     bool isAnalyzed = existing?.isAnalyzed ?? false;
 
-    final hasAnyData = moodIndex != null || journalCount > 0 || activitiesCount > 0;
+    final hasAnyData =
+        moodIndex != null || activitiesCount > 0 || todayCheckIn != null;
 
     // 5. Run AI Analysis if requested, newly updated, or never analyzed
-    if (hasAnyData && (forceAnalysis || !isAnalyzed || hasNewData)) {
+    if (todayCheckIn?.shareWithAi == true &&
+        hasAnyData &&
+        (forceAnalysis || !isAnalyzed || hasNewData)) {
       debugPrint('[DailyUserStatusRepo] Running AI analysis for date: $date');
 
       // Prepare context for XLM-RoBERTa
       final mentalContextBuffer = StringBuffer();
+      final dailyStateContext = await _checkInRepo.getAiContext();
+      if (dailyStateContext.isNotEmpty) {
+        mentalContextBuffer.write(
+          'Recent self-reported daily state: $dailyStateContext. ',
+        );
+      }
       if (moodLabel != null) {
         mentalContextBuffer.write('User mood today: $moodLabel. ');
       }
-      if (journalSnippets.isNotEmpty) {
-        mentalContextBuffer.write('Reflections: $journalSnippets. ');
-      }
       if (activityTitles.isNotEmpty) {
-        mentalContextBuffer.write('Completed coping activities: ${activityTitles.join(', ')}.');
+        mentalContextBuffer.write(
+          'Completed coping activities: ${activityTitles.join(', ')}.',
+        );
       }
 
       final contextText = mentalContextBuffer.toString().trim();
@@ -166,8 +169,8 @@ class DailyUserStatusRepository {
         // B. 1-Line Statement from Conversational Model
         aiInsight = await _chatApi.generateDailyInsight(
           moodLabel: moodLabel,
-          journalSnippets: journalSnippets,
           activities: activityTitles,
+          dailyStateContext: dailyStateContext,
         );
 
         isAnalyzed = true;
@@ -185,8 +188,8 @@ class DailyUserStatusRepository {
       userId: uid,
       checkInMoodIndex: moodIndex,
       checkInMoodLabel: moodLabel,
-      journalCount: journalCount,
-      journalSnippets: journalSnippets.isEmpty ? null : journalSnippets,
+      journalCount: 0,
+      journalSnippets: null,
       activitiesCount: activitiesCount,
       activitiesList: activityTitles,
       severityLabel: severityLabel,
@@ -230,21 +233,56 @@ class DailyUserStatusRepository {
 
       final data = status.toJson();
       data['updated_at'] = Timestamp.fromDate(status.updatedAt);
+      data['journal_count'] = FieldValue.delete();
+      data['journal_snippets'] = FieldValue.delete();
 
       await docRef.set(data, SetOptions(merge: true));
-      debugPrint('[DailyUserStatusRepo] Successfully saved status to Firebase for ${status.date}');
+      debugPrint(
+        '[DailyUserStatusRepo] Successfully saved status to Firebase for ${status.date}',
+      );
     } catch (e) {
       debugPrint('[DailyUserStatusRepo] Firebase Firestore save error: $e');
     }
   }
 
+  Future<void> _scrubLegacyJournalFields(
+    String uid,
+    SharedPreferences prefs,
+  ) async {
+    final migrationKey = 'daily_status_journal_fields_removed_v1_$uid';
+    if (prefs.getBool(migrationKey) == true) return;
+    try {
+      final collection = _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('daily_status');
+      final snapshot = await collection.get();
+      for (var start = 0; start < snapshot.docs.length; start += 450) {
+        final batch = _firestore.batch();
+        final end = (start + 450).clamp(0, snapshot.docs.length).toInt();
+        for (final doc in snapshot.docs.sublist(start, end)) {
+          batch.update(doc.reference, {
+            'journal_count': FieldValue.delete(),
+            'journal_snippets': FieldValue.delete(),
+          });
+        }
+        await batch.commit();
+      }
+      await prefs.setBool(migrationKey, true);
+    } catch (e) {
+      debugPrint('[DailyUserStatusRepo] Legacy journal cleanup pending: $e');
+    }
+  }
+
   Future<DailyUserStatus?> getDailyStatus(String date) async {
+    final uid = await _ensureUserId();
     try {
       final db = await _db;
       final rows = await db.query(
         DailyUserStatusTable.tableName,
-        where: '${DailyUserStatusTable.columnDate} = ?',
-        whereArgs: [date],
+        where:
+            '${DailyUserStatusTable.columnDate} = ? AND ${DailyUserStatusTable.columnUserId} = ?',
+        whereArgs: [date, uid],
         limit: 1,
       );
       if (rows.isNotEmpty) {
@@ -255,7 +293,6 @@ class DailyUserStatusRepository {
     // Fall back to Firestore if online
     if (await _isOnline()) {
       try {
-        final uid = await _ensureUserId();
         final doc = await _firestore
             .collection('users')
             .doc(uid)
@@ -266,8 +303,9 @@ class DailyUserStatusRepository {
         if (doc.exists && doc.data() != null) {
           final data = doc.data()!;
           if (data['updated_at'] is Timestamp) {
-            data['updated_at'] =
-                (data['updated_at'] as Timestamp).toDate().toIso8601String();
+            data['updated_at'] = (data['updated_at'] as Timestamp)
+                .toDate()
+                .toIso8601String();
           }
           final status = DailyUserStatus.fromJson(data);
           await _saveToLocalSql(status);
@@ -281,10 +319,13 @@ class DailyUserStatusRepository {
 
   Future<List<DailyUserStatus>> getStatusHistory({int days = 14}) async {
     final list = <DailyUserStatus>[];
+    final uid = await _ensureUserId();
     try {
       final db = await _db;
       final rows = await db.query(
         DailyUserStatusTable.tableName,
+        where: '${DailyUserStatusTable.columnUserId} = ?',
+        whereArgs: [uid],
         orderBy: '${DailyUserStatusTable.columnDate} DESC',
         limit: days,
       );
@@ -293,7 +334,6 @@ class DailyUserStatusRepository {
 
     if (list.isEmpty && await _isOnline()) {
       try {
-        final uid = await _ensureUserId();
         final snap = await _firestore
             .collection('users')
             .doc(uid)
@@ -305,8 +345,9 @@ class DailyUserStatusRepository {
         for (final doc in snap.docs) {
           final data = doc.data();
           if (data['updated_at'] is Timestamp) {
-            data['updated_at'] =
-                (data['updated_at'] as Timestamp).toDate().toIso8601String();
+            data['updated_at'] = (data['updated_at'] as Timestamp)
+                .toDate()
+                .toIso8601String();
           }
           final s = DailyUserStatus.fromJson(data);
           list.add(s);

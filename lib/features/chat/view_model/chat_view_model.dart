@@ -1,22 +1,36 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../journal/ui/crisis_safety_banner.dart';
+import '../../status/repository/daily_wellbeing_checkin_repository.dart';
 import '../model/chat_message.dart';
+import '../repository/chat_history_repository.dart';
 import '../service/chat_api_service.dart';
+
+final chatFirebaseUserProvider = StreamProvider<User?>(
+  (ref) => FirebaseAuth.instance.authStateChanges(),
+);
 
 class ChatState {
   final List<ChatMessage> messages;
   final bool isThinking;
   final String? thinkingPhase;
   final String? errorMessage;
+  final String? userId;
+  final String? conversationId;
 
   const ChatState({
     required this.messages,
     this.isThinking = false,
     this.thinkingPhase,
     this.errorMessage,
+    this.userId,
+    this.conversationId,
   });
 
   ChatState copyWith({
@@ -24,12 +38,19 @@ class ChatState {
     bool? isThinking,
     String? thinkingPhase,
     String? errorMessage,
+    String? userId,
+    String? conversationId,
+    bool clearConversationId = false,
   }) {
     return ChatState(
       messages: messages ?? this.messages,
       isThinking: isThinking ?? this.isThinking,
       thinkingPhase: thinkingPhase,
       errorMessage: errorMessage,
+      userId: userId ?? this.userId,
+      conversationId: clearConversationId
+          ? null
+          : conversationId ?? this.conversationId,
     );
   }
 }
@@ -40,24 +61,140 @@ final chatViewModelProvider = NotifierProvider<ChatViewModel, ChatState>(
 
 class ChatViewModel extends Notifier<ChatState> {
   late ChatApiService _apiService;
+  late ChatHistoryRepository _historyRepository;
+  late DailyWellbeingCheckInRepository _dailyStateRepository;
+  String? _ownerUid;
 
   @override
   ChatState build() {
     _apiService = ref.watch(chatApiServiceProvider);
-    return ChatState(
-      messages: [
-        ChatMessage(
-          content:
-              'Salam! I am Khayal-AI, your supportive companion for anxiety, stress relief, and mindful reflection.\n\nHow is your heart feeling today? You can share anything on your mind.',
-          isUser: false,
-          suggestedFollowUps: const [
-            'I feel completely overwhelmed by my workload.',
-            'Can you guide me through a calming grounding exercise?',
-            'How do I quiet my racing thoughts right now?',
-          ],
-        ),
-      ],
+    _historyRepository = ref.watch(chatHistoryRepositoryProvider);
+    _dailyStateRepository = ref.watch(dailyWellbeingCheckInRepositoryProvider);
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    _ownerUid = uid;
+
+    // Listen for account changes without rebuilding the chat notifier. Rebuilding
+    // during history restoration can race an in-flight message send.
+    ref.listen(chatFirebaseUserProvider, (previous, next) {
+      final nextUid = next.value?.uid ?? FirebaseAuth.instance.currentUser?.uid;
+      if (nextUid == _ownerUid) return;
+      _ownerUid = nextUid;
+      state = _welcomeState(userId: nextUid);
+      if (nextUid != null) {
+        scheduleMicrotask(() => _restoreLatestConversation(nextUid));
+      }
+    });
+
+    if (uid != null) {
+      scheduleMicrotask(() => _restoreLatestConversation(uid));
+    }
+    return _welcomeState(userId: uid);
+  }
+
+  ChatState _welcomeState({String? userId}) => ChatState(
+    userId: userId,
+    messages: [
+      ChatMessage(
+        content:
+            'Salam! I am Khayal-AI, your supportive companion for anxiety, stress relief, and mindful reflection.\n\nHow is your heart feeling today? You can share anything on your mind.',
+        isUser: false,
+        suggestedFollowUps: const [
+          'I feel completely overwhelmed by my workload.',
+          'Can you guide me through a calming grounding exercise?',
+          'How do I quiet my racing thoughts right now?',
+        ],
+      ),
+    ],
+  );
+
+  Future<void> _restoreLatestConversation(String uid) async {
+    try {
+      final conversations = await _historyRepository.listConversations(uid);
+      if (_ownerUid != uid || state.userId != uid || conversations.isEmpty) {
+        return;
+      }
+      final latest = conversations.first;
+      final messages = await _historyRepository.loadMessages(uid, latest.id);
+      if (_ownerUid != uid ||
+          state.userId != uid ||
+          state.messages.any((message) => message.isUser) ||
+          messages.isEmpty) {
+        return;
+      }
+      state = ChatState(
+        userId: uid,
+        conversationId: latest.id,
+        messages: messages,
+      );
+    } catch (error) {
+      debugPrint('[ChatViewModel] Chat history restore failed: $error');
+    }
+  }
+
+  Future<List<ChatConversationSummary>> listConversations() async {
+    final uid = state.userId;
+    if (uid == null) return const [];
+    return _historyRepository.listConversations(uid);
+  }
+
+  Future<void> openConversation(String conversationId) async {
+    final uid = state.userId;
+    if (uid == null) return;
+    final previousState = state;
+    state = state.copyWith(
+      conversationId: conversationId,
+      isThinking: true,
+      thinkingPhase: 'Opening your conversation...',
     );
+    try {
+      final messages = await _historyRepository.loadMessages(
+        uid,
+        conversationId,
+      );
+      if (_ownerUid != uid || state.userId != uid) return;
+      state = ChatState(
+        userId: uid,
+        conversationId: conversationId,
+        messages: messages.isEmpty
+            ? _welcomeState(userId: uid).messages
+            : messages,
+      );
+    } catch (error) {
+      debugPrint('[ChatViewModel] Could not open saved conversation: $error');
+      if (_ownerUid == uid && state.userId == uid) {
+        state = previousState.copyWith(isThinking: false, thinkingPhase: null);
+      }
+    }
+  }
+
+  void _persistMessage(ChatMessage message, {required bool isNewConversation}) {
+    final uid = state.userId;
+    if (uid == null) return;
+    final conversationId = state.conversationId ?? const Uuid().v4();
+    if (state.conversationId == null) {
+      state = state.copyWith(conversationId: conversationId);
+    }
+    final firstUserMessage = state.messages.firstWhere(
+      (item) => item.isUser,
+      orElse: () => message,
+    );
+    final title = firstUserMessage.content.trim();
+    final safeTitle = title.length > 70 ? '${title.substring(0, 67)}…' : title;
+    final messageCount = state.messages.where((item) => !item.isError).length;
+    unawaited(() async {
+      try {
+        await _historyRepository.saveMessage(
+          uid: uid,
+          conversationId: conversationId,
+          title: safeTitle.isEmpty ? 'Conversation' : safeTitle,
+          message: message,
+          isNewConversation: isNewConversation,
+          messageCount: messageCount,
+        );
+      } catch (error) {
+        debugPrint('[ChatViewModel] Chat history save failed: $error');
+      }
+    }());
   }
 
   /// Send message through the two-tier pipeline: XLM Severity -> Conversational Model
@@ -67,6 +204,7 @@ class ChatViewModel extends Notifier<ChatState> {
 
     // 1. Add user message immediately
     final userMessage = ChatMessage(content: trimmed, isUser: true);
+    final requestUserId = state.userId;
 
     state = state.copyWith(
       messages: [...state.messages, userMessage],
@@ -74,11 +212,18 @@ class ChatViewModel extends Notifier<ChatState> {
       thinkingPhase: 'Khayal-AI is reflecting...',
       errorMessage: null,
     );
+    final startsConversation = state.conversationId == null;
+    _persistMessage(userMessage, isNewConversation: startsConversation);
+    final requestConversationId = state.conversationId;
 
     try {
       // 2. Step 1: Check severity using XLM-RoBERTa at /predict
       final localCrisis = CrisisScanner.hasCrisisIntent(trimmed);
       final severity = await _apiService.checkSeverity(trimmed);
+      if (state.userId != requestUserId ||
+          state.conversationId != requestConversationId) {
+        return;
+      }
       final isSevere = severity.isSevere || localCrisis;
 
       // Update the user message with severity metadata
@@ -93,6 +238,7 @@ class ChatViewModel extends Notifier<ChatState> {
       }).toList();
 
       state = state.copyWith(messages: updatedMessages);
+      _persistMessage(updatedUserMessage, isNewConversation: false);
 
       // 3. Step 2: If SEVERE, DO NOT pass to conversational model
       if (isSevere) {
@@ -112,45 +258,70 @@ class ChatViewModel extends Notifier<ChatState> {
           isThinking: false,
           thinkingPhase: null,
         );
+        _persistMessage(emergencyMessage, isNewConversation: false);
         return;
       }
 
       // 4. Step 3: In non-severe cases, pass to conversational model
       state = state.copyWith(thinkingPhase: 'Khayal-AI is reflecting...');
 
-      // Format prior conversation history (excluding the current user message)
-      final history = <Map<String, String>>[];
-      for (final m in state.messages) {
-        if (m.id == userMessage.id || m.isCrisis || m.isError) continue;
-        history.add({
-          'role': m.isUser ? 'user' : 'assistant',
-          'content': m.content,
-        });
+      // Send recent context up to an estimated input budget. The model's exact
+      // context window is configured by the remote generation service.
+      final contextMessages = state.messages
+          .where((m) => m.id != userMessage.id && !m.isCrisis && !m.isError)
+          .toList();
+      final firstUserIndex = contextMessages.indexWhere((m) => m.isUser);
+      if (firstUserIndex > 0) {
+        contextMessages.removeRange(0, firstUserIndex);
       }
 
-      // Chat templates in LLMs require history to start with a 'user' turn (not 'assistant')
-      while (history.isNotEmpty && history.first['role'] != 'user') {
-        history.removeAt(0);
+      const historyTokenBudget = 1400;
+      final selectedHistory = <ChatMessage>[];
+      var estimatedHistoryTokens = 0;
+      for (final item in contextMessages.reversed) {
+        if (selectedHistory.length >= 10) break;
+        final estimate = (item.content.length / 4).ceil() + 5;
+        if (estimatedHistoryTokens + estimate > historyTokenBudget) break;
+        selectedHistory.add(item);
+        estimatedHistoryTokens += estimate;
       }
-
-      // Keep only recent context
-      final recentHistory = history.length > 6
-          ? history.sublist(history.length - 6)
-          : history;
-
+      final recentHistory = selectedHistory.reversed
+          .map(
+            (m) => {
+              'role': m.isUser ? 'user' : 'assistant',
+              'content': m.content,
+            },
+          )
+          .toList();
       while (recentHistory.isNotEmpty &&
           recentHistory.first['role'] != 'user') {
         recentHistory.removeAt(0);
       }
 
       debugPrint(
-        '[ChatViewModel] Calling /api/generate with message: "$trimmed" and history count: ${recentHistory.length}',
+        '[ChatViewModel] Sending /api/generate with ${recentHistory.length} history messages; estimated history size $estimatedHistoryTokens tokens.',
       );
+
+      var dailyStateContext = '';
+      try {
+        dailyStateContext = await _dailyStateRepository.getAiContext();
+      } catch (error) {
+        debugPrint('[ChatViewModel] Daily state context unavailable: $error');
+      }
+      if (state.userId != requestUserId ||
+          state.conversationId != requestConversationId) {
+        return;
+      }
 
       final response = await _apiService.generateReply(
         message: trimmed,
         history: recentHistory,
+        dailyStateContext: dailyStateContext,
       );
+      if (state.userId != requestUserId ||
+          state.conversationId != requestConversationId) {
+        return;
+      }
 
       final followUps = _generateFollowUps(trimmed, response.reply);
 
@@ -168,7 +339,12 @@ class ChatViewModel extends Notifier<ChatState> {
         isThinking: false,
         thinkingPhase: null,
       );
+      _persistMessage(botMessage, isNewConversation: false);
     } catch (e) {
+      if (state.userId != requestUserId ||
+          state.conversationId != requestConversationId) {
+        return;
+      }
       String details = e.toString();
       if (e is DioException) {
         if (e.response != null) {
@@ -253,14 +429,6 @@ class ChatViewModel extends Notifier<ChatState> {
 
   /// Reset or start a new conversation
   void clearChat() {
-    state = ChatState(
-      messages: [
-        ChatMessage(
-          content:
-              'Salam! I am Khayal-AI, your supportive companion for anxiety, stress relief, and mindful reflection.\n\nHow is your heart feeling today? You can share anything on your mind.',
-          isUser: false,
-        ),
-      ],
-    );
+    state = _welcomeState(userId: state.userId);
   }
 }

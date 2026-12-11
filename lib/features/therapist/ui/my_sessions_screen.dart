@@ -503,17 +503,19 @@ class _SharedNotesSheetState extends ConsumerState<_SharedNotesSheet> {
                     if (snapshot.connectionState != ConnectionState.done) {
                       return const Center(child: CircularProgressIndicator());
                     }
-                    if (snapshot.hasError)
+                    if (snapshot.hasError) {
                       return const Center(
                         child: Text('Could not load session notes.'),
                       );
+                    }
                     final notes = snapshot.data ?? const [];
-                    if (notes.isEmpty)
+                    if (notes.isEmpty) {
                       return const Center(
                         child: Text(
                           'Your therapist has not shared notes for this session yet.',
                         ),
                       );
+                    }
                     return ListView.separated(
                       itemCount: notes.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
