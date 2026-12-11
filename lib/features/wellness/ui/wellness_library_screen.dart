@@ -5,11 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../extensions/build_context_extension.dart';
 import '../../../routing/routes.dart';
-import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
 import '../../common/ui/widgets/scenic_sun_illustration.dart';
-import '../model/breathing_exercise.dart';
-import '../model/wellness_catalog.dart';
 import 'view_model/wellness_library_view_model.dart';
 import 'widgets/crisis_resources_sheet.dart';
 
@@ -37,7 +34,7 @@ class _WellnessLibraryScreenState extends ConsumerState<WellnessLibraryScreen> {
           loading: () => const Center(
             child: CircularProgressIndicator(color: Color(0xFFFDBB3B)),
           ),
-          error: (_, __) => Center(
+          error: (_, _) => Center(
             child: ElevatedButton.icon(
               onPressed: () =>
                   ref.refresh(wellnessLibraryViewModelProvider.future),
@@ -210,8 +207,10 @@ class _WellnessLibraryScreenState extends ConsumerState<WellnessLibraryScreen> {
                       _buildRatingCard(),
                       const SizedBox(height: 20),
 
-                      // ── Playful Reset (Bubble Pop Game) ───────────────────
-                      _buildBubblePopTile(),
+                      // ── Mindful mini-games ────────────────────────────────
+                      _buildWorryToStepTile(),
+                      const SizedBox(height: 12),
+                      _buildGamesTile(),
                     ]),
                   ),
                 ),
@@ -501,15 +500,73 @@ class _WellnessLibraryScreenState extends ConsumerState<WellnessLibraryScreen> {
     );
   }
 
-  // ── Bubble Pop mini-game tile ─────────────────────────────────────────────
+  // ── Mini-games collection tile ────────────────────────────────────────────
 
-  Widget _buildBubblePopTile() {
+  Widget _buildWorryToStepTile() {
+    final isDark = context.isDarkMode;
+    return Material(
+      color: isDark ? const Color(0xFF30343A) : const Color(0xFFE2EFE5),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => context.push(Routes.worryToStep),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: isDark
+                    ? const Color(0xFF45584C)
+                    : const Color(0xFFCEE0D1),
+                child: Icon(
+                  Icons.route_rounded,
+                  color: isDark
+                      ? const Color(0xFFB8D5BF)
+                      : const Color(0xFF42664B),
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Worry to One Small Step',
+                      style: AppTheme.body14.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: context.primaryTextColor,
+                      ),
+                    ),
+                    Text(
+                      'Sort what you can influence and choose a gentle next step',
+                      style: AppTheme.body12.copyWith(
+                        color: context.secondaryTextColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 14,
+                color: context.secondaryTextColor,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGamesTile() {
     return GestureDetector(
-      onTap: () => context.push(Routes.wellnessGame, extra: 'bubble_pop'),
+      onTap: () => context.push(Routes.wellnessGames),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: const Color(0xFFE2F0FB),
+          color: const Color(0xFFE8E3F3),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Row(
@@ -518,8 +575,8 @@ class _WellnessLibraryScreenState extends ConsumerState<WellnessLibraryScreen> {
               radius: 18,
               backgroundColor: Colors.white,
               child: Icon(
-                Icons.bubble_chart_rounded,
-                color: Color(0xFF3F82B8),
+                Icons.waves_rounded,
+                color: Color(0xFF756292),
                 size: 20,
               ),
             ),
@@ -529,16 +586,16 @@ class _WellnessLibraryScreenState extends ConsumerState<WellnessLibraryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Bubble Pop Mini-Game',
+                    'Mindful Mini-Games',
                     style: AppTheme.body14.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFF1E3A52),
+                      color: const Color(0xFF382F48),
                     ),
                   ),
                   Text(
-                    'Tap floating bubbles for an immediate sensory release',
+                    'Explore gentle touch, color and breathing games',
                     style: AppTheme.body12.copyWith(
-                      color: const Color(0xFF4A6B85),
+                      color: const Color(0xFF5C526D),
                     ),
                   ),
                 ],
@@ -547,7 +604,7 @@ class _WellnessLibraryScreenState extends ConsumerState<WellnessLibraryScreen> {
             const Icon(
               Icons.arrow_forward_ios_rounded,
               size: 14,
-              color: Color(0xFF4A6B85),
+              color: Color(0xFF5C526D),
             ),
           ],
         ),
