@@ -115,28 +115,43 @@ class CommunityRepository {
   }
 
   Future<List<CommunityPost>> getPosts({String? category}) async {
-    final snapshot = await _posts
-        .orderBy('createdAt', descending: true)
-        .limit(50)
-        .get();
+    final user = await _requireUser();
+    final currentUid = user.uid;
+    final queries = <Future<QuerySnapshot<Map<String, dynamic>>>>[
+      _posts
+          .where('isPublic', isEqualTo: true)
+          .where('postType', isEqualTo: 'public')
+          .where('status', isEqualTo: 'approved')
+          .orderBy('createdAt', descending: true)
+          .limit(50)
+          .get(),
+    ];
+    if (currentUid != null) {
+      queries.add(
+        _posts
+            .where('authorId', isEqualTo: currentUid)
+            .orderBy('createdAt', descending: true)
+            .limit(50)
+            .get(),
+      );
+    }
 
-    final currentUid = auth.currentUser?.uid;
+    final snapshots = await Future.wait(queries);
+    final documents = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    for (final snapshot in snapshots) {
+      for (final document in snapshot.docs) {
+        documents[document.id] = document;
+      }
+    }
 
-    return snapshot.docs
+    final posts = documents.values
         .map(CommunityPost.fromDocument)
-        .where((post) => post.status != 'rejected')
-        .where((post) {
-          // Public posts are visible to all users.
-          // Private posts are only visible to their author.
-          if (!post.isPublic &&
-              post.authorId.isNotEmpty &&
-              post.authorId != currentUid) {
-            return false;
-          }
-          if (category == null || category == 'All') return true;
-          return post.category == category;
-        })
-        .toList();
+        .where((post) => post.status == 'approved' || post.authorId == currentUid)
+        .where((post) =>
+            category == null || category == 'All' || post.category == category)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return posts.take(50).toList();
   }
 
   Future<CommunityPost> createPost({

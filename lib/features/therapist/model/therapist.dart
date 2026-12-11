@@ -77,6 +77,9 @@ class SeekerAppointment {
     required this.createdAt,
     this.therapistAvatarUrl,
     this.consentToShareData = false,
+    this.transcriptionConsentedByCurrentUser = false,
+    this.transcriptionConsentedByBoth = false,
+    this.transcriptStatus = 'not_started',
   });
 
   final String id;
@@ -88,6 +91,9 @@ class SeekerAppointment {
   final String sessionFormat;
   final String status;
   final bool consentToShareData;
+  final bool transcriptionConsentedByCurrentUser;
+  final bool transcriptionConsentedByBoth;
+  final String transcriptStatus;
   final DateTime createdAt;
 
   /// The portals schedule sessions in Pakistan Standard Time (UTC+05:00).
@@ -105,7 +111,43 @@ class SeekerAppointment {
       sessionFormat: json['sessionFormat'] as String,
       status: json['status'] as String,
       consentToShareData: json['consentToShareData'] as bool? ?? false,
+      transcriptionConsentedByCurrentUser: json['transcriptionConsentedByCurrentUser'] as bool? ?? false,
+      transcriptionConsentedByBoth: json['transcriptionConsentedByBoth'] as bool? ?? false,
+      transcriptStatus: json['transcriptStatus'] as String? ?? 'not_started',
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
   }
+}
+
+class MeetingJoinInfo {
+  const MeetingJoinInfo({required this.roomUrl, required this.token, required this.transcription});
+  final String roomUrl;
+  final String token;
+  final String transcription;
+
+  factory MeetingJoinInfo.fromJson(Map<String, dynamic> json) => MeetingJoinInfo(
+    roomUrl: json['roomUrl'] as String,
+    token: json['token'] as String,
+    transcription: json['transcription'] as String? ?? 'awaiting_both_participants',
+  );
+}
+
+class SeekerSharedSessionNote {
+  const SeekerSharedSessionNote({
+    required this.id,
+    required this.therapistName,
+    required this.content,
+    required this.createdAt,
+  });
+  final String id;
+  final String therapistName;
+  final String content;
+  final DateTime createdAt;
+
+  factory SeekerSharedSessionNote.fromJson(Map<String, dynamic> json) => SeekerSharedSessionNote(
+    id: json['id'] as String,
+    therapistName: json['therapistName'] as String? ?? 'Therapist',
+    content: json['content'] as String? ?? '',
+    createdAt: DateTime.parse(json['createdAt'] as String),
+  );
 }

@@ -1,29 +1,104 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isPublicApproved(post) {
+      return post.get('isPublic', true) == true
+        && post.get('postType', 'public') == 'public'
+        && post.get('status', 'approved') == 'approved';
+    }
+
     match /communityPosts/{postId} {
-      // Allow any signed-in user to read public community posts
-      allow read: if request.auth != null;
+      // Public posts may be read without an account. Private posts are visible only to their author.
+      allow get, list: if request.auth != null && (
+        isPublicApproved(resource.data)
+        || resource.data.authorId == request.auth.uid
+      );
+
       allow create: if request.auth != null
-        && request.resource.data.authorId == request.auth.uid;
-      allow update: if request.auth != null
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['likedBy', 'commentCount']);
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'body', 'category', 'authorId', 'anonymousName', 'createdAt',
+          'likedBy', 'commentCount', 'status', 'postType', 'isPublic'
+        ])
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 2000
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.likedBy is list
+        && request.resource.data.commentCount == 0
+        && request.resource.data.status == 'approved'
+        && request.resource.data.postType in ['public', 'private']
+        && request.resource.data.isPublic == (request.resource.data.postType == 'public');
+
+      allow update: if request.auth != null && (
+        (
+          resource.data.authorId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['postType', 'isPublic', 'updatedAt'])
+          && request.resource.data.postType in ['public', 'private']
+          && request.resource.data.isPublic == (request.resource.data.postType == 'public')
+        ) || (
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['likedBy'])
+          && request.resource.data.get('likedBy', []).toSet()
+            .difference(resource.data.get('likedBy', []).toSet())
+            .hasOnly([request.auth.uid])
+          && resource.data.get('likedBy', []).toSet()
+            .difference(request.resource.data.get('likedBy', []).toSet())
+            .hasOnly([request.auth.uid])
+        ) || (
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['commentCount'])
+          && request.resource.data.commentCount == resource.data.commentCount + 1
+        )
+      );
 
       match /comments/{commentId} {
-        // Allow any signed-in user to read public comments
-        allow read: if request.auth != null;
+        allow get, list: if request.auth != null && (
+          isPublicApproved(
+            get(/databases/$(database)/documents/communityPosts/$(postId)).data
+          ) || get(/databases/$(database)/documents/communityPosts/$(postId)).data.authorId == request.auth.uid
+        );
+
         allow create: if request.auth != null
-          && request.resource.data.authorId == request.auth.uid;
+          && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 1000
+          && request.resource.data.status == 'approved'
+          && request.resource.data.createdAt is timestamp
+          && (
+            isPublicApproved(get(/databases/$(database)/documents/communityPosts/$(postId)).data)
+            || get(/databases/$(database)/documents/communityPosts/$(postId)).data.authorId == request.auth.uid
+          );
+
         allow update, delete: if false;
       }
     }
 
     match /communityReports/{reportId} {
       allow create: if request.auth != null
-        && request.resource.data.reporterId == request.auth.uid;
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() > 0;
       allow read, update, delete: if false;
+    }
+
+    // Therapist directory and schedule data are read-only from the mobile client.
+    match /publicTherapistProfiles/{therapistId} {
+      allow get, list: if request.auth != null;
+      allow create, update, delete: if false;
+    }
+    match /scheduleSlots/{slotId} {
+      allow get, list: if request.auth != null
+        && resource.data.status == 'available';
+      allow create, update, delete: if false;
+    }
+
+    // All unspecified data remains server-only.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

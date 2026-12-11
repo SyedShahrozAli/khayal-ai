@@ -130,5 +130,18 @@
   "sessionsLoadFailed": "Could not load your sessions.",
   "sessionConfirmed": "Confirmed",
   "sessionCancelled": "Cancelled",
-  "sessionCompleted": "Completed"
+  "sessionCompleted": "Completed",
+  "therapistDirectoryIntro": "Care that starts with the right conversation",
+  "therapistDirectorySupport": "Explore trusted therapists and choose a time that works for you.",
+  "searchTherapists": "Search by name, specialty, or language",
+  "availableTherapists": "Therapists for you",
+  "noTherapistMatches": "No therapists match your search. Try a different name or specialty.",
+  "viewTherapistProfile": "View profile and times",
+  "sessionsSubtitle": "Your appointments and next steps, all in one place.",
+  "sessionCount": "{} sessions",
+  "sessionsEmptyHint": "When you book a therapist, your appointment details and call options will appear here.",
+  "joinVideoCall": "Join call",
+  "therapistNotes": "Session notes",
+  "notesPreparing": "Preparing notes",
+  "notesReady": "Notes ready"
 }

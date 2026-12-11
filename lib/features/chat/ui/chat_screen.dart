@@ -483,67 +483,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               ),
             ),
 
-          // Suggested Next Prompts (Rendered when this is the latest AI message)
-          if (message.suggestedFollowUps.isNotEmpty && isLatest && !isThinking)
-            Padding(
-              padding: const EdgeInsets.only(left: 36, top: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.auto_awesome_rounded,
-                        size: 14,
-                        color: Color(0xFFDE6B48),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Suggested next steps (tap to ask):',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white70 : const Color(0xFF8B6B56),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: message.suggestedFollowUps.map((prompt) {
-                      return ActionChip(
-                        onPressed: () => _sendMessage(prompt),
-                        backgroundColor:
-                            isDark ? const Color(0xFF242738) : Colors.white,
-                        side: BorderSide(
-                          color: const Color(0xFFDE6B48).withValues(alpha: 0.35),
-                          width: 1,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        avatar: const Icon(
-                          Icons.touch_app_rounded,
-                          size: 14,
-                          color: Color(0xFFDE6B48),
-                        ),
-                        labelPadding: const EdgeInsets.only(right: 6),
-                        label: Text(
-                          prompt,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : const Color(0xFF221400),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ),
-            ),
+
 
           Padding(
             padding: const EdgeInsets.only(top: 4, left: 38),

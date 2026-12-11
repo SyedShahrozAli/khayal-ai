@@ -130,5 +130,18 @@
   "sessionsLoadFailed": "Không thể tải lịch hẹn.",
   "sessionConfirmed": "Đã xác nhận",
   "sessionCancelled": "Đã hủy",
-  "sessionCompleted": "Đã hoàn thành"
+  "sessionCompleted": "Đã hoàn thành",
+  "therapistDirectoryIntro": "Bắt đầu chăm sóc bằng một cuộc trò chuyện phù hợp",
+  "therapistDirectorySupport": "Tìm hiểu các chuyên gia đáng tin cậy và chọn thời gian phù hợp với bạn.",
+  "searchTherapists": "Tìm theo tên, chuyên môn hoặc ngôn ngữ",
+  "availableTherapists": "Chuyên gia dành cho bạn",
+  "noTherapistMatches": "Không tìm thấy chuyên gia phù hợp. Hãy thử tên hoặc lĩnh vực khác.",
+  "viewTherapistProfile": "Xem hồ sơ và lịch trống",
+  "sessionsSubtitle": "Lịch hẹn và các bước tiếp theo của bạn ở cùng một nơi.",
+  "sessionCount": "{} buổi hẹn",
+  "sessionsEmptyHint": "Sau khi đặt lịch, thông tin cuộc hẹn và tùy chọn gọi sẽ xuất hiện tại đây.",
+  "joinVideoCall": "Vào cuộc gọi",
+  "therapistNotes": "Ghi chú buổi tư vấn",
+  "notesPreparing": "Đang chuẩn bị ghi chú",
+  "notesReady": "Đã có ghi chú"
 }

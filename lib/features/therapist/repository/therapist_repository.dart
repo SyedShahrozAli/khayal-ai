@@ -1,34 +1,43 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../common/remote/api_client.dart';
+import '../../common/remote/firebase_provider.dart';
 import '../model/therapist.dart';
 
 final therapistRepositoryProvider = Provider<TherapistRepository>((ref) {
-  return TherapistRepository(ref.watch(apiClientProvider));
+  return TherapistRepository(
+    firestore: ref.watch(firebaseFirestoreProvider),
+    apiClientFactory: ApiClient.new,
+  );
 });
 
-final therapistDirectoryProvider = FutureProvider<List<TherapistDirectoryItem>>(
-  (ref) {
-    return ref.watch(therapistRepositoryProvider).getDirectory();
-  },
+final therapistDirectoryProvider = StreamProvider<List<TherapistDirectoryItem>>(
+  (ref) => ref.watch(therapistRepositoryProvider).watchDirectory(),
 );
 
-final seekerAppointmentsProvider =
-    FutureProvider<List<SeekerAppointment>>((ref) {
-      return ref.watch(therapistRepositoryProvider).getMyAppointments();
-    });
+final seekerAppointmentsProvider = FutureProvider<List<SeekerAppointment>>((
+  ref,
+) {
+  // Bound the complete load, including Firebase ID token retrieval. Dio's
+  // request timeout does not cover time spent waiting for getIdToken().
+  return ref
+      .watch(therapistRepositoryProvider)
+      .getMyAppointments()
+      .timeout(const Duration(seconds: 40));
+});
 
 final therapistAvailabilityProvider =
-    FutureProvider.family<List<TherapistAvailabilitySlot>, String>((ref, id) {
+    StreamProvider.family<List<TherapistAvailabilitySlot>, String>((ref, id) {
       final today = DateTime.now().toUtc().add(const Duration(hours: 5));
       final lastDay = today.add(const Duration(days: 30));
       final dateFormat = DateFormat('yyyy-MM-dd');
       return ref
           .watch(therapistRepositoryProvider)
-          .getAvailability(
+          .watchAvailability(
             id,
             from: dateFormat.format(today),
             to: dateFormat.format(lastDay),
@@ -36,43 +45,88 @@ final therapistAvailabilityProvider =
     });
 
 class TherapistRepository {
-  const TherapistRepository(this._apiClient);
+  const TherapistRepository({
+    required this.firestore,
+    required this.apiClientFactory,
+  });
 
-  final ApiClient _apiClient;
+  final FirebaseFirestore firestore;
+  final ApiClient Function() apiClientFactory;
 
-  Future<List<TherapistDirectoryItem>> getDirectory() async {
-    final response = await _apiClient.get<Map<String, dynamic>>(
-      '/therapist/directory',
-    );
-    final data = Map<String, dynamic>.from(response);
-    final therapists = data['therapists'] as List;
-    return therapists
-        .map(
-          (item) => TherapistDirectoryItem.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          ),
-        )
-        .toList();
+  /// Public directory data is read directly from Firestore so browsing
+  /// therapists does not require the web portal API to be running.
+  Stream<List<TherapistDirectoryItem>> watchDirectory() {
+    return firestore.collection('publicTherapistProfiles').snapshots().map((
+      snapshot,
+    ) {
+      final therapists = snapshot.docs.map((document) {
+        final data = document.data();
+        data['therapistId'] = data['therapistId'] ?? document.id;
+        return TherapistDirectoryItem.fromJson(data);
+      }).toList();
+      therapists.sort(
+        (a, b) =>
+            a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()),
+      );
+      return therapists;
+    });
   }
 
-  Future<List<TherapistAvailabilitySlot>> getAvailability(
+  /// Only available slots are queried from Firestore. Their public session
+  /// format and fee come from the matching public therapist profile.
+  Stream<List<TherapistAvailabilitySlot>> watchAvailability(
     String therapistId, {
     required String from,
     required String to,
-  }) async {
-    final response = await _apiClient.get<Map<String, dynamic>>(
-      '/therapist/directory/${Uri.encodeComponent(therapistId)}/availability',
-      queryParameters: {'from': from, 'to': to},
-    );
-    final data = Map<String, dynamic>.from(response);
-    final slots = data['slots'] as List;
-    return slots
-        .map(
-          (item) => TherapistAvailabilitySlot.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          ),
-        )
-        .toList();
+  }) {
+    final profileStream = firestore
+        .collection('publicTherapistProfiles')
+        .doc(therapistId)
+        .snapshots();
+
+    return profileStream.asyncExpand((profileSnapshot) {
+      if (!profileSnapshot.exists) {
+        return Stream.value(const <TherapistAvailabilitySlot>[]);
+      }
+
+      final profileData = profileSnapshot.data()!;
+      profileData['therapistId'] = profileData['therapistId'] ?? therapistId;
+      final therapist = TherapistDirectoryItem.fromJson(profileData);
+
+      return firestore
+          .collection('scheduleSlots')
+          .where('therapistId', isEqualTo: therapistId)
+          .where('status', isEqualTo: 'available')
+          .snapshots()
+          .map((snapshot) {
+            final slots = snapshot.docs
+                .map((document) {
+                  final data = document.data();
+                  final date = data['date'];
+                  if (date is! String ||
+                      date.compareTo(from) < 0 ||
+                      date.compareTo(to) > 0) {
+                    return null;
+                  }
+                  return TherapistAvailabilitySlot(
+                    id: document.id,
+                    date: date,
+                    startTime: data['startTime'] as String,
+                    endTime: data['endTime'] as String,
+                    sessionFormat: therapist.sessionFormat,
+                    sessionFeePkr: therapist.sessionFeePkr,
+                  );
+                })
+                .whereType<TherapistAvailabilitySlot>()
+                .toList();
+            slots.sort(
+              (a, b) => '${a.date}T${a.startTime}'.compareTo(
+                '${b.date}T${b.startTime}',
+              ),
+            );
+            return slots;
+          });
+    });
   }
 
   Future<String> bookAppointment({
@@ -80,12 +134,13 @@ class TherapistRepository {
     required String sessionFormat,
     required bool consentToShareData,
   }) async {
-    final response = await _apiClient.post<Map<String, dynamic>>(
+    final response = await apiClientFactory().post<Map<String, dynamic>>(
       '/seeker/appointments',
       data: {
         'slotId': slotId,
-        'sessionFormat':
-            sessionFormat == 'in_person' ? 'in-person' : sessionFormat,
+        'sessionFormat': sessionFormat == 'in_person'
+            ? 'in-person'
+            : sessionFormat,
         'consentToShareData': consentToShareData,
       },
       options: await _seekerAuthOptions(),
@@ -102,7 +157,7 @@ class TherapistRepository {
   }
 
   Future<List<SeekerAppointment>> getMyAppointments() async {
-    final response = await _apiClient.get<Map<String, dynamic>>(
+    final response = await apiClientFactory().get<Map<String, dynamic>>(
       '/seeker/appointments',
       options: await _seekerAuthOptions(),
     );
@@ -115,6 +170,34 @@ class TherapistRepository {
           ),
         )
         .toList();
+  }
+
+  Future<bool> setTranscriptionConsent(String appointmentId, bool accepted) async {
+    final response = await apiClientFactory().post<Map<String, dynamic>>(
+      '/seeker/appointments/$appointmentId/transcription-consent',
+      data: {'accepted': accepted},
+      options: await _seekerAuthOptions(),
+    );
+    return response['bothConsented'] as bool? ?? false;
+  }
+
+  Future<MeetingJoinInfo> createMeetingToken(String appointmentId) async {
+    final response = await apiClientFactory().post<Map<String, dynamic>>(
+      '/seeker/appointments/$appointmentId/meeting-token',
+      options: await _seekerAuthOptions(),
+    );
+    return MeetingJoinInfo.fromJson(Map<String, dynamic>.from(response));
+  }
+
+  Future<List<SeekerSharedSessionNote>> getSharedSessionNotes(String appointmentId) async {
+    final response = await apiClientFactory().get<Map<String, dynamic>>(
+      '/seeker/shared-notes?appointmentId=$appointmentId',
+      options: await _seekerAuthOptions(),
+    );
+    final notes = response['notes'] as List? ?? const [];
+    return notes.map((item) => SeekerSharedSessionNote.fromJson(
+      Map<String, dynamic>.from(item as Map),
+    )).toList();
   }
 
   Future<Options> _seekerAuthOptions() async {
