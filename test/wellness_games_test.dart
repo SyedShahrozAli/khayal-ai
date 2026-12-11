@@ -28,14 +28,20 @@ void main() {
   testWidgets('mini-game collection cards remain legible in dark theme', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final theme = ThemeData.dark().copyWith(
       colorScheme: const ColorScheme.light().copyWith(
         brightness: Brightness.dark,
       ),
     );
     await tester.pumpWidget(
-      MaterialApp(theme: theme, home: const WellnessGamesScreen()),
+      _compactApp(theme: theme, home: const WellnessGamesScreen()),
     );
+    expect(tester.takeException(), isNull);
 
     final categoryCard = tester.widget<Card>(find.byType(Card).first);
     expect(
@@ -55,12 +61,13 @@ void main() {
     expect(categoryLogo.color, WellnessGames.categories.first.color);
 
     await tester.pumpWidget(
-      MaterialApp(
+      _compactApp(
         theme: theme,
         home: const WellnessGameCategoryScreen(categoryId: 'breathe'),
       ),
     );
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
 
     final gameCard = tester.widget<Card>(find.byType(Card).first);
     final games = WellnessGames.gamesForCategory('breathe');
@@ -82,7 +89,7 @@ void main() {
   });
 
   testWidgets('Sand & Hue supports dark mode and groove undo', (tester) async {
-    tester.view.physicalSize = const Size(360, 800);
+    tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -93,8 +100,9 @@ void main() {
       ),
     );
     await tester.pumpWidget(
-      MaterialApp(theme: theme, home: const SandHueGame()),
+      _compactApp(theme: theme, home: const SandHueGame()),
     );
+    expect(tester.takeException(), isNull);
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
     expect(scaffold.backgroundColor, const Color(0xFF211F25));
@@ -129,4 +137,15 @@ void main() {
     );
     expect(clearButton.onPressed, isNull);
   });
+}
+
+Widget _compactApp({required Widget home, ThemeData? theme}) {
+  return MaterialApp(
+    theme: theme,
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(1.3)),
+      child: child!,
+    ),
+    home: home,
+  );
 }

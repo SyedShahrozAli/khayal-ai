@@ -2,13 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../extensions/build_context_extension.dart';
-import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_theme.dart';
 import '../../common/ui/widgets/scenic_sun_illustration.dart';
 import '../../wellness/ui/widgets/crisis_resources_sheet.dart';
@@ -265,11 +262,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               children: [
                 Row(
                   children: [
-                    Text(
-                      'Khayal-AI',
-                      style: AppTheme.title18.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? Colors.white : const Color(0xFF221400),
+                    Flexible(
+                      child: Text(
+                        'Khayal-AI',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.title18.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF221400),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),

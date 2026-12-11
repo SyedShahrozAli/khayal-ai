@@ -1,13 +1,11 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../constants/constants.dart';
 import '../../../extensions/build_context_extension.dart';
-import '../../../theme/app_colors.dart';
+import '../../../routing/routes.dart';
 import '../../../theme/app_theme.dart';
 import '../../common/ui/widgets/scenic_sun_illustration.dart';
 import '../../journal/model/journal_entry.dart';
@@ -45,7 +43,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: SafeArea(
         child: homeAsync.when(
           loading: () => _buildBody(context, const HomeState()),
-          error: (_, __) => _buildBody(context, const HomeState()),
+          error: (_, _) => _buildBody(context, const HomeState()),
           data: (state) => _buildBody(context, state),
         ),
       ),
@@ -99,25 +97,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'J';
 
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Hi, $displayName',
-              style: AppTheme.title32.copyWith(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: context.primaryTextColor,
-                letterSpacing: -0.5,
-              ),
+        Expanded(
+          child: Text(
+            'Hi, $displayName',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.title32.copyWith(
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              color: context.primaryTextColor,
+              letterSpacing: -0.5,
             ),
-          ],
+          ),
         ),
+        const SizedBox(width: 12),
         GestureDetector(
-          onTap: () => widget.onTabChange?.call(6),
+          onTap: () => widget.onTabChange?.call(7),
           child: Container(
             width: 48,
             height: 48,
@@ -157,87 +154,90 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: List.generate(7, (index) {
         final dayDate = monday.add(Duration(days: index));
         final isToday = (index == now.weekday - 1);
         final hasActiveCheckin =
             (index < weekStatus.length && weekStatus[index]);
 
-        return Column(
-          children: [
-            Text(
-              dayLabels[index],
-              style: AppTheme.body12.copyWith(
-                fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-                color: isToday
-                    ? context.primaryTextColor
-                    : context.secondaryTextColor,
+        return Expanded(
+          child: Column(
+            children: [
+              Text(
+                dayLabels[index],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTheme.body12.copyWith(
+                  fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+                  color: isToday
+                      ? context.primaryTextColor
+                      : context.secondaryTextColor,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isToday
-                    ? const Color(0xFFF7A81B)
-                    : (context.isDarkMode
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : const Color(0xFFEDE6DA)),
-                border: isToday
-                    ? Border.all(color: const Color(0xFFD68A04), width: 1.5)
-                    : Border.all(
-                        color: context.isDarkMode
-                            ? Colors.white.withValues(alpha: 0.05)
-                            : const Color(0xFFDFD5C6),
-                        width: 1,
-                      ),
-                boxShadow: isToday
-                    ? [
-                        BoxShadow(
-                          color: const Color(
-                            0xFFF7A81B,
-                          ).withValues(alpha: 0.45),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
+              const SizedBox(height: 8),
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isToday
+                      ? const Color(0xFFF7A81B)
+                      : (context.isDarkMode
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : const Color(0xFFEDE6DA)),
+                  border: isToday
+                      ? Border.all(color: const Color(0xFFD68A04), width: 1.5)
+                      : Border.all(
+                          color: context.isDarkMode
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : const Color(0xFFDFD5C6),
+                          width: 1,
                         ),
-                      ]
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.03),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-              ),
-              child: Center(
-                child: Text(
-                  '${dayDate.day}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
-                    color: isToday
-                        ? const Color(0xFF221400)
-                        : context.primaryTextColor,
+                  boxShadow: isToday
+                      ? [
+                          BoxShadow(
+                            color: const Color(
+                              0xFFF7A81B,
+                            ).withValues(alpha: 0.45),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ]
+                      : [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 4,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                ),
+                child: Center(
+                  child: Text(
+                    '${dayDate.day}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+                      color: isToday
+                          ? const Color(0xFF221400)
+                          : context.primaryTextColor,
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 4),
-            // Tiny status indicator dot
-            Container(
-              width: 4,
-              height: 4,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: hasActiveCheckin
-                    ? const Color(0xFF6C9E37)
-                    : Colors.transparent,
+              const SizedBox(height: 4),
+              Container(
+                width: 4,
+                height: 4,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: hasActiveCheckin
+                      ? const Color(0xFF6C9E37)
+                      : Colors.transparent,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       }),
     ).animate().fade(delay: 150.ms);
@@ -253,15 +253,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              "Today's Check-in",
-              style: AppTheme.title18.copyWith(
-                fontWeight: FontWeight.w800,
-                color: context.primaryTextColor,
+            Expanded(
+              child: Text(
+                "Today's Check-in",
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.title18.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: context.primaryTextColor,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             GestureDetector(
               onTap: () => widget.onTabChange?.call(4), // Progress
               child: Text(
@@ -418,8 +422,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 28),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 10,
+                runSpacing: 12,
                 children: List.generate(_moods.length, (index) {
                   final mood = _moods[index];
                   final isSelected = state.selectedMoodIndex == index;
@@ -497,15 +503,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Quick Journal',
-              style: AppTheme.title18.copyWith(
-                fontWeight: FontWeight.w800,
-                color: context.primaryTextColor,
+            Expanded(
+              child: Text(
+                'Quick Journal',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.title18.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: context.primaryTextColor,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             GestureDetector(
               onTap: () => widget.onTabChange?.call(1), // Journal
               child: Text(
@@ -639,12 +649,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             Row(
               children: [
-                Text(
-                  tag1,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: subtitleColor,
+                Expanded(
+                  child: Text(
+                    tag1,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: subtitleColor,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -690,9 +704,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             Expanded(
               child: GestureDetector(
-                onTap: () => widget.onTabChange?.call(3), // Wellness
+                onTap: () => context.push(
+                  Routes.wellnessSession,
+                  extra: const {'exerciseId': 'box', 'minutes': 3},
+                ),
                 child: Container(
-                  height: 110,
+                  constraints: const BoxConstraints(minHeight: 110),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: const Color(0xFF90A959),
@@ -729,7 +746,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                           ),
                           Text(
-                            '60s calm reset',
+                            '3 min box breathing',
                             style: AppTheme.body12.copyWith(
                               color: Colors.white.withValues(alpha: 0.92),
                               fontWeight: FontWeight.w500,
@@ -747,7 +764,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: GestureDetector(
                 onTap: () => widget.onTabChange?.call(2), // Chat
                 child: Container(
-                  height: 110,
+                  constraints: const BoxConstraints(minHeight: 110),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: const Color(0xFFEF798A),

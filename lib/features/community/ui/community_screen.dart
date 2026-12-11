@@ -43,7 +43,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppColors.cempedak80,
                   borderRadius: BorderRadius.circular(24),
@@ -56,6 +56,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                         children: [
                           Text(
                             'A softer place to be',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTheme.title20.copyWith(
                               color: AppColors.mono100,
                             ),
@@ -63,6 +65,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                           const SizedBox(height: 6),
                           Text(
                             'Share gently. Listen without judgement.',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTheme.body14.copyWith(
                               color: AppColors.mono90,
                             ),
@@ -93,6 +97,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'A quiet place to share, listen, and feel less alone.',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTheme.body14.copyWith(
                     color: context.secondaryTextColor,
                   ),
@@ -119,8 +125,9 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                         color: isSelected
                             ? Colors.black
                             : context.primaryTextColor,
-                        fontWeight:
-                            isSelected ? FontWeight.w600 : FontWeight.normal,
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.normal,
                       ),
                     ),
                     selected: isSelected,
@@ -149,7 +156,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
               ),
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
 
             // Persistent Quick Create Post Bar
             Padding(
@@ -181,8 +188,9 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color:
-                                AppColors.watermelon100.withValues(alpha: 0.12),
+                            color: AppColors.watermelon100.withValues(
+                              alpha: 0.12,
+                            ),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
@@ -195,6 +203,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                         Expanded(
                           child: Text(
                             'Share a thought or feeling...',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTheme.body14.copyWith(
                               color: context.secondaryTextColor,
                             ),
@@ -224,7 +234,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
               ),
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
 
             // Posts
             Expanded(
@@ -435,11 +445,9 @@ class _ComposerSheetState extends ConsumerState<_ComposerSheet> {
     setState(() => _isSubmitting = true);
 
     try {
-      await ref.read(communityViewModelProvider.notifier).createPost(
-        body: body,
-        category: _category,
-        postType: _postType,
-      );
+      await ref
+          .read(communityViewModelProvider.notifier)
+          .createPost(body: body, category: _category, postType: _postType);
 
       if (!mounted) return;
 
@@ -473,9 +481,7 @@ class _ComposerSheetState extends ConsumerState<_ComposerSheet> {
       fillColor: AppColors.cempedak20.withValues(
         alpha: context.isDarkMode ? 0.15 : 0.45,
       ),
-      labelStyle: AppTheme.body14.copyWith(
-        color: context.secondaryTextColor,
-      ),
+      labelStyle: AppTheme.body14.copyWith(color: context.secondaryTextColor),
       hintStyle: AppTheme.body14.copyWith(
         color: context.secondaryTextColor.withValues(alpha: 0.6),
       ),
@@ -553,8 +559,8 @@ class _ComposerSheetState extends ConsumerState<_ComposerSheet> {
                         decoration: BoxDecoration(
                           color: _postType == 'public'
                               ? (context.isDarkMode
-                                  ? const Color(0xFF282B42)
-                                  : Colors.white)
+                                    ? const Color(0xFF282B42)
+                                    : Colors.white)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: _postType == 'public'
@@ -606,8 +612,8 @@ class _ComposerSheetState extends ConsumerState<_ComposerSheet> {
                         decoration: BoxDecoration(
                           color: _postType == 'private'
                               ? (context.isDarkMode
-                                  ? const Color(0xFF282B42)
-                                  : Colors.white)
+                                    ? const Color(0xFF282B42)
+                                    : Colors.white)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: _postType == 'private'
@@ -688,9 +694,7 @@ class _ComposerSheetState extends ConsumerState<_ComposerSheet> {
             DropdownButtonFormField<String>(
               initialValue: _category,
               dropdownColor: context.secondaryWidgetColor,
-              style: AppTheme.body14.copyWith(
-                color: context.primaryTextColor,
-              ),
+              style: AppTheme.body14.copyWith(color: context.primaryTextColor),
               items: CommunityScreen.categories
                   .skip(1)
                   .map(
@@ -721,9 +725,7 @@ class _ComposerSheetState extends ConsumerState<_ComposerSheet> {
               maxLength: 2000,
               maxLines: 6,
               cursorColor: AppColors.watermelon100,
-              style: AppTheme.body16.copyWith(
-                color: context.primaryTextColor,
-              ),
+              style: AppTheme.body16.copyWith(color: context.primaryTextColor),
               decoration: fieldDecoration.copyWith(
                 labelText: 'What would you like to share?',
                 counterStyle: AppTheme.body12.copyWith(
@@ -763,8 +765,8 @@ class _ComposerSheetState extends ConsumerState<_ComposerSheet> {
                 _isSubmitting
                     ? 'Publishing post...'
                     : (_postType == 'public'
-                        ? 'Publish to Community'
-                        : 'Save as Private Post'),
+                          ? 'Publish to Community'
+                          : 'Save as Private Post'),
               ),
             ),
           ],
@@ -932,8 +934,8 @@ class _PostCard extends StatelessWidget {
                 child: Text(
                   post.isPublic
                       ? (post.anonymousName.isNotEmpty
-                          ? post.anonymousName
-                          : 'Anonymous member')
+                            ? post.anonymousName
+                            : 'Anonymous member')
                       : 'Private (Only you)',
                   style: AppTheme.body12.copyWith(
                     color: context.secondaryTextColor,
@@ -1222,8 +1224,9 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
 
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                        content:
-                                            Text('Unable to submit report.'),
+                                        content: Text(
+                                          'Unable to submit report.',
+                                        ),
                                       ),
                                     );
                                   }
@@ -1340,12 +1343,12 @@ class _EmptyCommunityState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.forum_outlined, size: 48, color: AppColors.blueberry100),
-            const SizedBox(height: 12),
+            Icon(Icons.forum_outlined, size: 40, color: AppColors.blueberry100),
+            const SizedBox(height: 8),
             Text('No conversations here yet', style: AppTheme.title18),
             const SizedBox(height: 8),
             Text(
@@ -1354,7 +1357,7 @@ class _EmptyCommunityState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: AppTheme.body14.copyWith(color: AppColors.mono60),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: onCreate,
               icon: const Icon(Icons.edit_outlined),
